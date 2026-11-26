@@ -485,10 +485,12 @@ grep -Fq 'hl.on("monitor.added"' \
 grep -Fq 'XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE' "$session_exec"
 grep -Fq -- '--systemd PATH XDG_CURRENT_DESKTOP' "$session_exec"
 grep -Fq 'WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE' "$session_exec"
+grep -Fq 'GTK_THEME && systemctl --user restart mambodot-shell.target' "$session_exec"
 [[ "$(grep -Fc 'systemctl --user restart mambodot-shell.target' "$session_exec")" -eq 1 ]]
 [[ "$(grep -Fc 'systemctl --user stop mambodot-shell.target' "$session_exec")" -eq 1 ]]
+grep -Fq 'hyprlock --config $XDG_CONFIG_HOME/hypr/hyprlock-initial.conf' "$session_exec"
 grep -Fq 'hl.on("hyprland.shutdown"' "$session_exec"
-if grep -Eq 'astal-notifd daemon|ags run|wl-paste .*cliphist' "$session_exec"; then
+if grep -Eq 'astal-notifd daemon|ags run|wl-paste .*cliphist|plasma-kglobalaccel|hyprpolkitagent' "$session_exec"; then
     echo 'Hyprland should start only the supervised shell target' >&2
     exit 1
 fi
@@ -522,13 +524,20 @@ fi
 grep -Fq 'systemctl --user restart mambodot-ags.service' "$session_refresh"
 idle_config="$PROJECT_DIR/dot/hypr/.config/hypr/hypridle.conf"
 lock_config="$PROJECT_DIR/dot/hypr/.config/hypr/hyprlock.conf"
+initial_lock_config="$PROJECT_DIR/dot/hypr/.config/hypr/hyprlock-initial.conf"
+common_lock_config="$PROJECT_DIR/dot/hypr/.config/hypr/hyprlock-common.conf"
 grep -Fq 'before_sleep_cmd = loginctl lock-session; systemctl --user stop mambodot-ags.service' \
     "$idle_config"
 grep -Fq 'after_sleep_cmd = systemctl --user start mambodot-ags.service' "$idle_config"
-grep -Fq 'cmd[update:1000]' "$lock_config"
-grep -Fq 'ignore_empty_input = true' "$lock_config"
-grep -Fq 'PASSWORD · FACE: SPACE + ENTER' "$lock_config"
-if grep -Fq 'cmd[update:0]' "$lock_config" ||
+grep -Fq '$mambodot_pam_module = hyprlock' "$lock_config"
+grep -Fq '$mambodot_unlock_hint = PASSWORD · FACE: SPACE + ENTER' "$lock_config"
+grep -Fq '$mambodot_pam_module = hyprlock-initial' "$initial_lock_config"
+grep -Fq '$mambodot_unlock_hint = PASSWORD REQUIRED AFTER BOOT' "$initial_lock_config"
+grep -Fq 'module = $mambodot_pam_module' "$common_lock_config"
+grep -Fq 'cmd[update:1000]' "$common_lock_config"
+grep -Fq 'ignore_empty_input = true' "$common_lock_config"
+grep -Fq '$mambodot_unlock_hint' "$common_lock_config"
+if grep -Fq 'cmd[update:0]' "$common_lock_config" ||
     grep -Fq 'Restart=on-failure' "$shell_units/mambodot-ags.service"; then
     echo 'hibernate recovery policy regressed' >&2
     exit 1
@@ -569,6 +578,13 @@ grep -Eq '^auth[[:space:]]+include[[:space:]]+login$' \
     "$PROJECT_DIR/system/hosts/fa507xv/etc/pam.d/hyprlock"
 grep -Eq '^-auth[[:space:]]+optional[[:space:]]+pam_gnome_keyring\.so$' \
     "$PROJECT_DIR/system/hosts/fa507xv/etc/pam.d/hyprlock"
+initial_lock_pam="$PROJECT_DIR/system/hosts/fa507xv/etc/pam.d/hyprlock-initial"
+grep -Eq '^auth[[:space:]]+include[[:space:]]+login$' "$initial_lock_pam"
+grep -Eq '^-auth[[:space:]]+optional[[:space:]]+pam_gnome_keyring\.so$' "$initial_lock_pam"
+if grep -Fq 'pam_howdy.so' "$initial_lock_pam"; then
+    echo 'initial Hyprlock must require a password to unlock GNOME Keyring' >&2
+    exit 1
+fi
 polkit_pam="$PROJECT_DIR/system/hosts/fa507xv/etc/pam.d/polkit-1"
 bitwarden_policy="$PROJECT_DIR/system/hosts/fa507xv/usr/share/polkit-1/actions/com.bitwarden.Bitwarden.policy"
 polkit_helper="$PROJECT_DIR/system/hosts/fa507xv/etc/systemd/system/polkit-agent-helper@.service.d/override.conf"

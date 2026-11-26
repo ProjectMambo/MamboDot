@@ -79,7 +79,7 @@ The check verifies the exact vendored revision, rejects invalid adapter argument
 
 ## AGS desktop shell
 
-Hyprland first propagates its session environment, then starts `mambodot-shell.target`; its shutdown event stops the target again. The systemd user manager supervises the standalone Astal notification daemon, the Stow-managed AGS shell, and separate text and image Cliphist watchers. The target is session-started rather than enabled, so it cannot run before `WAYLAND_DISPLAY` reaches the user manager.
+Hyprland first propagates its session environment, then starts `mambodot-shell.target`; its shutdown event stops the target again. The shell start is not chained behind optional desktop services, so a removed or failed KDE helper cannot prevent AGS from loading after a cold boot. The systemd user manager supervises the standalone Astal notification daemon, the Stow-managed AGS shell, and separate text and image Cliphist watchers. The target is session-started rather than enabled, so it cannot run before `WAYLAND_DISPLAY` reaches the user manager.
 
 ```bash
 systemctl --user status mambodot-shell.target mambodot-ags.service mambodot-notifd.service 'mambodot-cliphist@*.service'

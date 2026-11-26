@@ -149,6 +149,7 @@ Files below `system/hosts/` are root-owned machine policy, not Stow packages. In
 diff -u /etc/sddm.conf system/hosts/fa507xv/etc/sddm.conf
 diff -u /etc/environment system/hosts/fa507xv/etc/environment
 diff -u /etc/pam.d/hyprlock system/hosts/fa507xv/etc/pam.d/hyprlock
+diff -u /etc/pam.d/hyprlock-initial system/hosts/fa507xv/etc/pam.d/hyprlock-initial
 diff -u /usr/lib/pam.d/polkit-1 system/hosts/fa507xv/etc/pam.d/polkit-1
 diff -u /etc/systemd/system/polkit-agent-helper@.service.d/override.conf \
     system/hosts/fa507xv/etc/systemd/system/polkit-agent-helper@.service.d/override.conf
@@ -168,6 +169,8 @@ sudo install --backup=numbered -D -m 0644 \
 sudo install --backup=numbered -D -m 0644 \
     system/hosts/fa507xv/etc/pam.d/hyprlock /etc/pam.d/hyprlock
 sudo install --backup=numbered -D -m 0644 \
+    system/hosts/fa507xv/etc/pam.d/hyprlock-initial /etc/pam.d/hyprlock-initial
+sudo install --backup=numbered -D -m 0644 \
     system/hosts/fa507xv/etc/NetworkManager/conf.d/20-mambodot-wifi-powersave.conf \
     /etc/NetworkManager/conf.d/20-mambodot-wifi-powersave.conf
 sudo install --backup=numbered -D -m 0644 \
@@ -181,7 +184,7 @@ sudo install --backup=numbered -D -m 0644 \
 sudo systemctl daemon-reload
 ```
 
-The FA507XV profile keeps SDDM autologin and starts Hyprlock immediately. Hyprlock ignores an empty Enter used to wake the display, tries Howdy first, and falls back to the normal password stack. Hyprlock starts PAM only for non-empty submissions: use `Space` then `Enter` for a face-only attempt, or enter the password normally to try face recognition before password fallback. Autologin cannot provide a password to GNOME Keyring, so password fallback reuses the password already authenticated by Hyprlock to unlock the keyring. Face authentication cannot unlock that keyring because it supplies no password; after a face-only login, the first secret-using application may still request the keyring password.
+The FA507XV profile keeps SDDM autologin and starts Hyprlock immediately. That first lock uses the dedicated `hyprlock-initial` PAM service and requires the account password, because face authentication proves identity but cannot supply the encryption password needed to unlock GNOME Keyring. This prevents the first secret-using preset application from opening a second keyring prompt. Later explicit, idle, and resume locks use the normal `hyprlock` PAM service: empty Enter only wakes the display, `Space` then `Enter` attempts Howdy, and the account password remains the fallback. Both lock modes share one rendered configuration; only the PAM module and visible unlock hint differ.
 
 Bitwarden's Flatpak requires its official host Polkit action before **Unlock with system authentication** can work. Use Bitwarden Desktop 2026.2.1 or newer: version 2026.1.0 submitted a Polkit process subject without a UID and failed before PAM or Howdy could open the camera; the upstream fix shipped in 2026.2.1. The tracked action grants only active local users an `auth_self` challenge. The `polkit-1` PAM override tries Howdy first and falls back to the normal password stack, while the systemd drop-in exposes only Video4Linux devices to Polkit's sandboxed helper instead of the former unrestricted device policy. See [Bitwarden issue 14263](https://github.com/bitwarden/clients/issues/14263) for the Flatpak failure and fix.
 
@@ -286,6 +289,7 @@ Hyprland --verify-config --config "$PWD/dot/hypr/.config/hypr/hyprland.lua"
 diff -u system/hosts/fa507xv/etc/sddm.conf /etc/sddm.conf
 diff -u system/hosts/fa507xv/etc/environment /etc/environment
 diff -u system/hosts/fa507xv/etc/pam.d/hyprlock /etc/pam.d/hyprlock
+diff -u system/hosts/fa507xv/etc/pam.d/hyprlock-initial /etc/pam.d/hyprlock-initial
 diff -u system/hosts/fa507xv/etc/pam.d/polkit-1 /etc/pam.d/polkit-1
 diff -u system/hosts/fa507xv/etc/systemd/system/polkit-agent-helper@.service.d/override.conf \
     /etc/systemd/system/polkit-agent-helper@.service.d/override.conf

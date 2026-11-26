@@ -1,0 +1,5 @@
+# PAM configuration for the first Hyprlock after SDDM autologin.
+auth        include     login
+
+# A password is required here so GNOME Keyring can decrypt the login keyring.
+-auth       optional    pam_gnome_keyring.so

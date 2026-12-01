@@ -649,9 +649,11 @@ grep -Eq '^wifi\.powersave=2$' \
 host_fstab="$PROJECT_DIR/system/hosts/fa507xv/etc/fstab"
 awk '
     $1 == "UUID=dc7ae905-f48c-4945-a1d2-2d03acc0638b" &&
-    $2 == "/mnt/Backup" && $3 == "ext4" { backup = 1 }
+    $2 == "/mnt/Backup" && $3 == "ext4" &&
+    $4 ~ /(^|,)x-systemd.device-timeout=5s(,|$)/ { backup = 1 }
     $1 == "UUID=1EB3-3D40" &&
     $2 == "/mnt/Vault" && $3 == "exfat" &&
+    $4 ~ /(^|,)x-systemd.device-timeout=5s(,|$)/ &&
     $4 ~ /(^|,)uid=1000(,|$)/ && $4 ~ /(^|,)gid=1000(,|$)/ { vault = 1 }
     END { exit !(backup && vault) }
 ' "$host_fstab"

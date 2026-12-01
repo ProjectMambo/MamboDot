@@ -1,0 +1,13 @@
+# Static filesystems for the FA507XV host.
+# <file system>                             <dir>                  <type>  <options>                                                                        <dump> <pass>
+UUID=1e1cc942-5437-46f9-86e3-c7e0fe329390 /                       btrfs   rw,relatime,compress=zstd:3,ssd,discard=async,space_cache=v2,subvol=/@             0      0
+UUID=1e1cc942-5437-46f9-86e3-c7e0fe329390 /home                   btrfs   rw,relatime,compress=zstd:3,ssd,discard=async,space_cache=v2,subvol=/@home         0      0
+UUID=1e1cc942-5437-46f9-86e3-c7e0fe329390 /var/cache/pacman/pkg    btrfs   rw,relatime,compress=zstd:3,ssd,discard=async,space_cache=v2,subvol=/@pkg          0      0
+UUID=1e1cc942-5437-46f9-86e3-c7e0fe329390 /var/log                btrfs   rw,relatime,compress=zstd:3,ssd,discard=async,space_cache=v2,subvol=/@log          0      0
+UUID=391E-D2CD                            /boot                   vfat    rw,relatime,fmask=0022,dmask=0022,codepage=437,iocharset=ascii,shortname=mixed,utf8,errors=remount-ro 0 2
+
+# Stable USB paths: the 5 TB backup disk and the 2 TB portable Vault.
+UUID=dc7ae905-f48c-4945-a1d2-2d03acc0638b /mnt/Backup             ext4    nosuid,nodev,nofail,x-systemd.automount                                        0      0
+UUID=1EB3-3D40                            /mnt/Vault              exfat   nosuid,nodev,nofail,x-systemd.automount,uid=1000,gid=1000,fmask=0022,dmask=0022       0      0
+
+/swapfile                                 none                    swap    defaults                                                                         0      0

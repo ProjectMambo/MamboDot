@@ -642,5 +642,19 @@ grep -Eq '^Session=hyprland$' \
     "$PROJECT_DIR/system/hosts/fa507xv/etc/sddm.conf"
 grep -Eq '^wifi\.powersave=2$' \
     "$PROJECT_DIR/system/hosts/fa507xv/etc/NetworkManager/conf.d/20-mambodot-wifi-powersave.conf"
+host_fstab="$PROJECT_DIR/system/hosts/fa507xv/etc/fstab"
+awk '
+    $1 == "UUID=dc7ae905-f48c-4945-a1d2-2d03acc0638b" &&
+    $2 == "/mnt/Backup" && $3 == "ext4" { backup = 1 }
+    $1 == "UUID=1EB3-3D40" &&
+    $2 == "/mnt/Vault" && $3 == "exfat" &&
+    $4 ~ /(^|,)uid=1000(,|$)/ && $4 ~ /(^|,)gid=1000(,|$)/ { vault = 1 }
+    END { exit !(backup && vault) }
+' "$host_fstab"
+if awk '$2 == "/mnt/Vault" && $1 != "UUID=1EB3-3D40" { found = 1 } END { exit !found }' \
+    "$host_fstab"; then
+    echo 'the Vault mountpoint must belong only to PortableSSD' >&2
+    exit 1
+fi
 
 echo 'MamboDot checks passed'

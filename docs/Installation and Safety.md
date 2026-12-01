@@ -101,7 +101,7 @@ Stow only intentional user preferences. Current ownership is deliberately narrow
 | File manager and desktop integration | Dolphin preferences, metadata-field visibility, service-menu choices; KDE appearance and I/O policy; XDG MIME and portal defaults | KDE activities, global shortcuts owned by Hyprland, window/session state, trash state, and KDE Connect keys |
 | Input | Fcitx5 profile, hotkeys, Pinyin, punctuation, notifications, and conversion preferences; the NordicMouse Sideway Input Remapper preset | Mozc history/databases, cached layouts, temporary files, learned input data, generated Xmodmap data, empty presets, and Input Remapper daemon state |
 | Notes | The read-only AGS schedule integration | The Obsidian vault and `.obsidian`, which remain owned by the Notes project |
-| System and hardware | Reviewed files under `system/hosts/fa507xv/`, including the NetworkManager Wi-Fi policy and narrow Bitwarden/Howdy Polkit policy; ROG Control Center foreground and tray preferences | Wi-Fi credentials and connection profiles, generated `asusd`/`supergfxd` and ROG Aura/user state, raw sysfs controls, daemon databases, and broad `/etc` snapshots |
+| System and hardware | Reviewed files under `system/hosts/fa507xv/`, including stable UUID-based storage mounts, the NetworkManager Wi-Fi policy, and narrow Bitwarden/Howdy Polkit policy; ROG Control Center foreground and tray preferences | Wi-Fi credentials and connection profiles, generated `asusd`/`supergfxd` and ROG Aura/user state, raw sysfs controls, daemon databases, and broad `/etc` snapshots |
 | Other applications | Feh themes and visible launcher override; qimgv's colour theme; package presence is recorded in the manifest | Bitwarden vault/account state; qimgv version/window/cache state; browser/Electron profiles, credentials, cookies, caches, game state, and mixed runtime preference files remain local until a stable leaf file is reviewed |
 
 GTK theme selection is already owned by Hyprland's environment and KDE globals. The current GTK CSS files are stale generated Matugen output without tracked source templates, so duplicating them would make the repository less reproducible rather than more complete.
@@ -143,11 +143,12 @@ The adapter script emits the dark UI roles and 12 deterministic numbered accents
 
 ## Apply host-specific system policy
 
-Files below `system/hosts/` are root-owned machine policy, not Stow packages. Inspect and apply them individually. The FA507XV profile records SDDM autologin, Fcitx environment variables, the Hyprlock PAM addition, NetworkManager's Wi-Fi power policy, and the Bitwarden/Howdy system-authentication path:
+Files below `system/hosts/` are root-owned machine policy, not Stow packages. Inspect and apply them individually. The FA507XV profile records SDDM autologin, Fcitx environment variables, stable storage mounts, the Hyprlock PAM addition, NetworkManager's Wi-Fi power policy, and the Bitwarden/Howdy system-authentication path:
 
 ```bash
 diff -u /etc/sddm.conf system/hosts/fa507xv/etc/sddm.conf
 diff -u /etc/environment system/hosts/fa507xv/etc/environment
+diff -u /etc/fstab system/hosts/fa507xv/etc/fstab
 diff -u /etc/pam.d/hyprlock system/hosts/fa507xv/etc/pam.d/hyprlock
 diff -u /etc/pam.d/hyprlock-initial system/hosts/fa507xv/etc/pam.d/hyprlock-initial
 diff -u /usr/lib/pam.d/polkit-1 system/hosts/fa507xv/etc/pam.d/polkit-1
@@ -166,6 +167,8 @@ sudo install --backup=numbered -D -m 0644 \
     system/hosts/fa507xv/etc/sddm.conf /etc/sddm.conf
 sudo install --backup=numbered -D -m 0644 \
     system/hosts/fa507xv/etc/environment /etc/environment
+sudo install --backup=numbered -D -m 0644 \
+    system/hosts/fa507xv/etc/fstab /etc/fstab
 sudo install --backup=numbered -D -m 0644 \
     system/hosts/fa507xv/etc/pam.d/hyprlock /etc/pam.d/hyprlock
 sudo install --backup=numbered -D -m 0644 \
@@ -208,6 +211,20 @@ iw dev wlp4s0 get power_save
 ```
 
 Expect `Power save: off`. Reconnect once if the live device cannot reapply the setting. Remove the drop-in, reload NetworkManager, and reconnect to restore NetworkManager's default.
+
+## Storage mounts
+
+The tracked FA507XV `fstab` resolves every filesystem by UUID, never by the changeable `/dev/sdX` name. The 5 TB ext4 My Passport is the backup disk at `/mnt/Backup`; the 2 TB exFAT SanDisk PortableSSD is the portable working vault at `/mnt/Vault`. Both USB filesystems use `nofail` and systemd automounts, so either disk may be absent during boot. The exFAT mount fixes ownership to local UID/GID 1000 so the desktop user can write to it.
+
+Changing the mountpoint does not rename either filesystem label. Pika Backup's repository path, Borg's remembered repository location, and `gallery-dl` must follow the backup disk at `/mnt/Backup`; stale recent-file and restored-session entries may continue to mention the former path until those applications replace them. Before applying a changed table, close shells and applications whose current directory is below either old mount, then create the targets and reload systemd:
+
+```bash
+sudo mkdir -p /mnt/Backup /mnt/Vault
+sudo findmnt --verify --tab-file /etc/fstab
+sudo systemctl daemon-reload
+```
+
+Use `findmnt /mnt/Backup /mnt/Vault` and `lsblk -f` to confirm the UUID-to-path mapping before writing data. Do not force or lazy-unmount a busy backup repository; close its user first.
 
 ## Session environment
 
@@ -288,6 +305,7 @@ find dot/hypr/.config/hypr -name '*.lua' -print0 | xargs -0 -n1 luac -p
 Hyprland --verify-config --config "$PWD/dot/hypr/.config/hypr/hyprland.lua"
 diff -u system/hosts/fa507xv/etc/sddm.conf /etc/sddm.conf
 diff -u system/hosts/fa507xv/etc/environment /etc/environment
+diff -u system/hosts/fa507xv/etc/fstab /etc/fstab
 diff -u system/hosts/fa507xv/etc/pam.d/hyprlock /etc/pam.d/hyprlock
 diff -u system/hosts/fa507xv/etc/pam.d/hyprlock-initial /etc/pam.d/hyprlock-initial
 diff -u system/hosts/fa507xv/etc/pam.d/polkit-1 /etc/pam.d/polkit-1
@@ -301,4 +319,4 @@ git diff --check
 git status --short
 ```
 
-The regression suite tests safe linking and unlinking, including the reviewed desktop packages, conflict handling, hostile Stow resource files, sorted machine manifests and doctor drift, the exact vendored MamboColour revision, both semantic adapters, stable UI roles and deterministic accents, strict Code OSS extension synchronization, the shared user-tool path, an AGS production bundle, all seven fixed power-action mappings and both restart-to-Windows failure paths, process-owned default idle inhibition, battery-alert state transitions, the persistent full-charge action, the FA507XV Wi-Fi and Bitwarden/Howdy host policies, the pre-sleep/post-resume AGS lifecycle, Hyprlock clock refresh, monitor-added workspace initialization, background-workspace attention state, multi-output launcher backdrop and mode-shortcut contracts, hardware telemetry parsers, AGS request grammar, the keybind, schedule, and binary-safe clipboard parser self-checks, systemd shell-unit ownership, monitor-relative sizing, the catch-all display and wallpaper rules, the focused Zoom annotation-toolbar rule, and key Lua helpers. The Hyprland command validates the complete configuration without changing the live session. Physically connect an external display and confirm it opens its first workspace while the original output retains focus and pointer position; then trigger an external browser sign-in, confirm the destination workspace stays highlighted, and visit it to clear the state. In Zoom, open the annotation or highlighter tools and hover their toolbars; confirm the auxiliary toolbar floats above the tiled meeting without reflowing it or losing clicks. Also test display removal, workspace hover/focus restoration, the keybind sheet, both AGS sidebars, all launcher modes, low-battery and rapid-AC warnings, idle inhibition in `systemd-inhibit --list`, notification popups/actions/do-not-disturb/history, text and image clipboard restoration, Howdy-backed Bitwarden unlock with password fallback, input methods, screenshots, media controls, and power actions individually before relying on them. A real hibernate remains deliberate manual validation: after resume, confirm the lock shows current time, the bar and `ags request` respond without a refresh, and exactly one AGS instance is active. Logout, sleep, restart, Windows boot selection, and shutdown are not triggered by the suite.
+The regression suite tests safe linking and unlinking, including the reviewed desktop packages, conflict handling, hostile Stow resource files, sorted machine manifests and doctor drift, the exact vendored MamboColour revision, both semantic adapters, stable UI roles and deterministic accents, strict Code OSS extension synchronization, the shared user-tool path, an AGS production bundle, all seven fixed power-action mappings and both restart-to-Windows failure paths, process-owned default idle inhibition, battery-alert state transitions, the persistent full-charge action, the FA507XV storage, Wi-Fi, and Bitwarden/Howdy host policies, the pre-sleep/post-resume AGS lifecycle, Hyprlock clock refresh, monitor-added workspace initialization, background-workspace attention state, multi-output launcher backdrop and mode-shortcut contracts, hardware telemetry parsers, AGS request grammar, the keybind, schedule, and binary-safe clipboard parser self-checks, systemd shell-unit ownership, monitor-relative sizing, the catch-all display and wallpaper rules, the focused Zoom annotation-toolbar rule, and key Lua helpers. The Hyprland command validates the complete configuration without changing the live session. Physically connect an external display and confirm it opens its first workspace while the original output retains focus and pointer position; then trigger an external browser sign-in, confirm the destination workspace stays highlighted, and visit it to clear the state. In Zoom, open the annotation or highlighter tools and hover their toolbars; confirm the auxiliary toolbar floats above the tiled meeting without reflowing it or losing clicks. Also test display removal, workspace hover/focus restoration, the keybind sheet, both AGS sidebars, all launcher modes, low-battery and rapid-AC warnings, idle inhibition in `systemd-inhibit --list`, notification popups/actions/do-not-disturb/history, text and image clipboard restoration, Howdy-backed Bitwarden unlock with password fallback, input methods, screenshots, media controls, and power actions individually before relying on them. A real hibernate remains deliberate manual validation: after resume, confirm the lock shows current time, the bar and `ags request` respond without a refresh, and exactly one AGS instance is active. Logout, sleep, restart, Windows boot selection, and shutdown are not triggered by the suite.

@@ -29,6 +29,7 @@ arch	dotnet-sdk
 arch	easyeffects
 arch	efibootmgr
 arch	enscript
+arch	exfatprogs
 arch	fastfetch
 arch	fcitx5
 arch	fcitx5-chinese-addons
@@ -64,7 +65,6 @@ arch	hyprshutdown
 arch	inkscape
 arch	jq
 arch	kdeconnect
-arch	kdiskmark
 arch	kfind
 arch	kio-admin
 arch	kitty
@@ -190,6 +190,7 @@ aur	howdy-git
 aur	hyprquickframe-git
 aur	input-remapper-git
 aur	jetbrains-toolbox
+aur	kdiskmark-git
 aur	libastal-battery-git
 aur	libastal-gjs-git
 aur	libastal-hyprland-git

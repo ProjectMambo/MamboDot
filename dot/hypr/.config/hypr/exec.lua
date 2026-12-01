@@ -10,7 +10,7 @@ hl.on("hyprland.start",
     })
     :exec({
         "playerctld daemon",
-        "hyprlock --config $XDG_CONFIG_HOME/hypr/hyprlock-initial.conf",
+        "hyprlock --config $HOME/.config/hypr/hyprlock-initial.conf",
         "hyprpaper", "hypridle", "avizo-service",
         "kbuildsycoca6 --noincremental",
     })

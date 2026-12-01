@@ -488,7 +488,11 @@ grep -Fq 'WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE' "$session_exec"
 grep -Fq 'GTK_THEME && systemctl --user restart mambodot-shell.target' "$session_exec"
 [[ "$(grep -Fc 'systemctl --user restart mambodot-shell.target' "$session_exec")" -eq 1 ]]
 [[ "$(grep -Fc 'systemctl --user stop mambodot-shell.target' "$session_exec")" -eq 1 ]]
-grep -Fq 'hyprlock --config $XDG_CONFIG_HOME/hypr/hyprlock-initial.conf' "$session_exec"
+grep -Fq 'hyprlock --config $HOME/.config/hypr/hyprlock-initial.conf' "$session_exec"
+if grep -Fq 'hyprlock --config $XDG_CONFIG_HOME/' "$session_exec"; then
+    echo 'cold-start Hyprlock must not depend on optional XDG_CONFIG_HOME' >&2
+    exit 1
+fi
 grep -Fq 'hl.on("hyprland.shutdown"' "$session_exec"
 if grep -Eq 'astal-notifd daemon|ags run|wl-paste .*cliphist|plasma-kglobalaccel|hyprpolkitagent' "$session_exec"; then
     echo 'Hyprland should start only the supervised shell target' >&2

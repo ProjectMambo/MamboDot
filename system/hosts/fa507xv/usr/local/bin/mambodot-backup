@@ -1,0 +1,284 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+readonly BACKUP_UUID="dc7ae905-f48c-4945-a1d2-2d03acc0638b"
+readonly BACKUP_MOUNT="/mnt/Backup"
+readonly BACKUP_MOUNT_UNIT="mnt-Backup.mount"
+readonly BACKUP_AUTOMOUNT_UNIT="mnt-Backup.automount"
+readonly BACKUP_USER="kohkohnut-juice"
+readonly BACKUP_UID="1000"
+readonly PIKA_CONFIG_ID="d9939fc9-e0cc-4b6f-b6a0-147c5b09191a"
+readonly PIKA_CONFIG="/home/$BACKUP_USER/.config/pika-backup/backup.json"
+readonly PIKA_HISTORY="/home/$BACKUP_USER/.config/pika-backup/history.json"
+readonly PIKA_REPOSITORY="$BACKUP_MOUNT/pikaBackup"
+readonly USER_RUNTIME="/run/user/$BACKUP_UID"
+
+backup_mounted=0
+interrupted=0
+pika_started=0
+timeshift_pid=""
+final_state="failed"
+final_message="The backup routine stopped before completion."
+
+notify_user() {
+    local urgency="$1"
+    local title="$2"
+    local body="$3"
+
+    [[ -S "$USER_RUNTIME/bus" ]] || return 0
+    /usr/bin/runuser -u "$BACKUP_USER" -- /usr/bin/env \
+        XDG_RUNTIME_DIR="$USER_RUNTIME" \
+        DBUS_SESSION_BUS_ADDRESS="unix:path=$USER_RUNTIME/bus" \
+        /usr/bin/notify-send --app-name="MamboDot Backup" \
+        --urgency="$urgency" "$title" "$body" || true
+}
+
+pika_value() {
+    /usr/bin/jq -r --arg id "$PIKA_CONFIG_ID" "$1" "$PIKA_HISTORY" 2>/dev/null
+}
+
+pika_running() {
+    # shellcheck disable=SC2016 # $id is a jq variable supplied with --arg.
+    [[ "$(pika_value '.[$id].running != null')" == true ]]
+}
+
+on_ac_power() {
+    local supply type
+    local power_source_seen=0
+
+    for supply in /sys/class/power_supply/*; do
+        [[ -r "$supply/type" && -r "$supply/online" ]] || continue
+        type="$(< "$supply/type")"
+        case "$type" in
+            Mains|USB|USB_C)
+                power_source_seen=1
+                [[ "$(< "$supply/online")" == 1 ]] && return 0
+                ;;
+        esac
+    done
+
+    ((power_source_seen == 0))
+}
+
+check_configuration() {
+    local command
+
+    for command in gdbus findmnt jq notify-send runuser sync systemctl timeshift; do
+        [[ -x "/usr/bin/$command" ]] || {
+            printf 'Missing required command: /usr/bin/%s\n' "$command" >&2
+            return 1
+        }
+    done
+
+    [[ -r "$PIKA_CONFIG" && -r "$PIKA_HISTORY" ]] || {
+        printf 'Pika Backup configuration is unavailable.\n' >&2
+        return 1
+    }
+    [[ -S "$USER_RUNTIME/bus" ]] || {
+        printf 'The user session bus is unavailable.\n' >&2
+        return 1
+    }
+    /usr/bin/jq -e --arg id "$PIKA_CONFIG_ID" --arg repo "$PIKA_REPOSITORY" '
+        any(.[]; .id == $id and .repo.path == $repo and
+            .schedule.enabled == false and .prune.enabled == true)
+    ' "$PIKA_CONFIG" >/dev/null || {
+        printf 'Pika must use %s with its internal schedule off and pruning on.\n' \
+            "$PIKA_REPOSITORY" >&2
+        return 1
+    }
+
+    /usr/bin/jq -e --arg uuid "$BACKUP_UUID" '
+        .backup_device_uuid == $uuid and
+        .btrfs_mode == "false" and
+        .schedule_daily == "true" and
+        .schedule_boot == "false" and
+        (.exclude | index("/home/kohkohnut-juice/**")) != null and
+        (.exclude | index("/root/**")) != null
+    ' /etc/timeshift/timeshift.json >/dev/null || {
+        printf 'Timeshift configuration does not match the safe daily policy.\n' >&2
+        return 1
+    }
+
+    [[ -e "/dev/disk/by-uuid/$BACKUP_UUID" ]] || {
+        printf 'Backup drive %s is not connected.\n' "$BACKUP_UUID" >&2
+        return 1
+    }
+}
+
+abort_pika() {
+    pika_running || return 0
+
+    /usr/bin/pkill --signal INT --uid "$BACKUP_UID" --exact pika-backup 2>/dev/null || true
+    for _ in {1..30}; do
+        pika_running || return 0
+        /usr/bin/sleep 2
+    done
+    return 1
+}
+
+cleanup() {
+    local exit_status=$?
+    local unmount_failed=0
+
+    trap - EXIT INT TERM HUP
+
+    if [[ -n "$timeshift_pid" ]] && /usr/bin/kill -0 "$timeshift_pid" 2>/dev/null; then
+        /usr/bin/kill -INT "$timeshift_pid" 2>/dev/null || true
+        wait "$timeshift_pid" 2>/dev/null || true
+    fi
+
+    if ((pika_started)) && ! abort_pika; then
+        final_state="failed"
+        final_message="Pika did not stop cleanly; Backup was left mounted."
+        exit_status=1
+    fi
+
+    if ((backup_mounted)); then
+        if /usr/bin/findmnt -rn -M "$BACKUP_MOUNT" >/dev/null; then
+            /usr/bin/sync -f "$BACKUP_MOUNT" || exit_status=1
+            if ! /usr/bin/systemctl stop "$BACKUP_MOUNT_UNIT"; then
+                unmount_failed=1
+                exit_status=1
+            fi
+        fi
+        if ((unmount_failed == 0)); then
+            /usr/bin/systemctl stop "$BACKUP_AUTOMOUNT_UNIT" 2>/dev/null || true
+        fi
+    fi
+
+    if ((unmount_failed)); then
+        notify_user critical "Backup drive still mounted" \
+            "Safe unmount failed because Backup is busy. Do not unplug it."
+    elif ((interrupted)); then
+        notify_user normal "Backup interrupted safely" \
+            "The running backup was stopped and Backup was unmounted."
+    else
+        case "$final_state" in
+            completed) notify_user normal "Daily backup complete" "$final_message" ;;
+            postponed) notify_user normal "Daily backup postponed" "$final_message" ;;
+            *) notify_user critical "Daily backup failed" "$final_message" ;;
+        esac
+    fi
+
+    exit "$exit_status"
+}
+
+run_pika() {
+    local before_end current_end deadline outcome
+
+    # shellcheck disable=SC2016 # $id is a jq variable supplied with --arg.
+    before_end="$(pika_value '.[$id].run[0].end // ""')"
+    if ! /usr/bin/runuser -u "$BACKUP_USER" -- /usr/bin/env \
+        XDG_RUNTIME_DIR="$USER_RUNTIME" \
+        DBUS_SESSION_BUS_ADDRESS="unix:path=$USER_RUNTIME/bus" \
+        /usr/bin/gdbus call --session \
+        --dest org.gnome.World.PikaBackup.Api \
+        --object-path /org/gnome/World/PikaBackup \
+        --method org.gnome.World.PikaBackup1.StartBackup "$PIKA_CONFIG_ID" >/dev/null; then
+        printf 'Unable to start Pika Backup through D-Bus.\n' >&2
+        return 1
+    fi
+    pika_started=1
+
+    deadline=$((SECONDS + 43200))
+    while ((SECONDS < deadline)); do
+        # shellcheck disable=SC2016 # $id is a jq variable supplied with --arg.
+        current_end="$(pika_value '.[$id].run[0].end // ""')"
+        if [[ -n "$current_end" && "$current_end" != "$before_end" ]] && ! pika_running; then
+            # shellcheck disable=SC2016 # $id is a jq variable supplied with --arg.
+            outcome="$(pika_value '
+                .[$id].run[0].outcome |
+                if has("Completed") then "COMPLETED"
+                elif has("Aborted") then "ABORTED"
+                elif has("Failed") then "FAILED"
+                else "UNKNOWN" end
+            ')"
+            [[ "$outcome" == COMPLETED ]]
+            return
+        fi
+        /usr/bin/sleep 2
+    done
+
+    printf 'Timed out waiting for Pika Backup.\n' >&2
+    return 1
+}
+
+run_backup() {
+    local mounted_uuid
+
+    [[ $EUID -eq 0 ]] || {
+        printf 'Run the backup routine as root.\n' >&2
+        return 1
+    }
+
+    trap cleanup EXIT
+    trap 'interrupted=1; final_message="The backup was interrupted by sleep or shutdown."; exit 130' \
+        INT TERM HUP
+
+    if ! check_configuration; then
+        final_message="The drive or backup configuration failed its safety check."
+        return 1
+    fi
+    if pika_running; then
+        final_state="postponed"
+        final_message="Pika is already running; the existing backup was not interrupted."
+        return 0
+    fi
+    if ! on_ac_power; then
+        final_state="postponed"
+        final_message="Connect AC power; backups do not start on battery."
+        return 0
+    fi
+
+    if ! /usr/bin/systemctl start "$BACKUP_MOUNT_UNIT"; then
+        final_message="Backup could not be mounted."
+        return 1
+    fi
+    backup_mounted=1
+    mounted_uuid="$(/usr/bin/findmnt -rn -M "$BACKUP_MOUNT" -o UUID)"
+    [[ "$mounted_uuid" == "$BACKUP_UUID" ]] || {
+        final_message="Mounted drive UUID did not match Backup; no backup was started."
+        return 1
+    }
+    [[ -d "$PIKA_REPOSITORY" ]] || {
+        final_message="The existing Pika repository was not found; it was not recreated."
+        return 1
+    }
+
+    notify_user normal "Daily backup started" \
+        "Timeshift will run first, followed by Pika Backup."
+
+    /usr/bin/timeshift --check --scripted --quiet &
+    timeshift_pid=$!
+    if ! wait "$timeshift_pid"; then
+        timeshift_pid=""
+        final_message="Timeshift failed; Pika was not started."
+        return 1
+    fi
+    timeshift_pid=""
+
+    if ! run_pika; then
+        final_message="Pika Backup did not complete successfully. Check its history."
+        return 1
+    fi
+
+    pika_started=0
+    final_state="completed"
+    final_message="Timeshift and Pika completed; Backup was safely unmounted."
+}
+
+case "${1:-}" in
+    "") run_backup ;;
+    --check)
+        check_configuration
+        pika_running && {
+            printf 'Pika Backup is currently running.\n' >&2
+            exit 1
+        }
+        printf 'MamboDot backup configuration is ready.\n'
+        ;;
+    *)
+        printf 'Usage: %s [--check]\n' "${0##*/}" >&2
+        exit 2
+        ;;
+esac

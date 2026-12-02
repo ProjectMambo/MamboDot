@@ -22,6 +22,7 @@ The active configuration references these groups of software:
 - Fcitx5 with Pinyin and Mozc input methods.
 - Bitwarden Desktop Flatpak 2026.2.1 or newer, `hyprpolkitagent`, Polkit, and Howdy for optional vault unlock through system authentication.
 - Avizo volume/brightness helpers, Playerctl, Cliphist, wl-clipboard, wl-kbptr, Quickshell with HyprQuickFrame, and the screenshot tools used by that shell.
+- Timeshift, Pika Backup, Borg, libnotify, and util-linux for the coordinated host backup timer, repository backup, notifications, locking, and mount lifecycle.
 - A Lua runtime for the vendored MamboColour API and repository checks. MamboColour itself is pinned and copied under `vendor/mambocolour/`; neither an adjacent provider checkout nor the former `mbcolor` command is an installation dependency. MamboFont is not an installation dependency.
 
 The repository does not install system packages or enable services. `manifest/packages.tsv` records the reviewed Arch, foreign/AUR, and Flatpak applications for this workstation; `manifest/services.tsv` records intended system and user enablement. They are a host profile, not an unattended bootstrap or a minimal dependency list.
@@ -101,7 +102,7 @@ Stow only intentional user preferences. Current ownership is deliberately narrow
 | File manager and desktop integration | Dolphin preferences, metadata-field visibility, service-menu choices; KDE appearance and I/O policy; XDG MIME and portal defaults | KDE activities, global shortcuts owned by Hyprland, window/session state, trash state, and KDE Connect keys |
 | Input | Fcitx5 profile, hotkeys, Pinyin, punctuation, notifications, and conversion preferences; the NordicMouse Sideway Input Remapper preset | Mozc history/databases, cached layouts, temporary files, learned input data, generated Xmodmap data, empty presets, and Input Remapper daemon state |
 | Notes | The read-only AGS schedule integration | The Obsidian vault and `.obsidian`, which remain owned by the Notes project |
-| System and hardware | Reviewed files under `system/hosts/fa507xv/`, including stable UUID-based storage mounts, the NetworkManager Wi-Fi policy, and narrow Bitwarden/Howdy Polkit policy; ROG Control Center foreground and tray preferences | Wi-Fi credentials and connection profiles, generated `asusd`/`supergfxd` and ROG Aura/user state, raw sysfs controls, daemon databases, and broad `/etc` snapshots |
+| System and hardware | Reviewed files under `system/hosts/fa507xv/`, including stable UUID-based storage mounts, the coordinated Timeshift/Pika backup lifecycle, the NetworkManager Wi-Fi policy, and narrow Bitwarden/Howdy Polkit policy; ROG Control Center foreground and tray preferences | Backup contents and encryption secrets; Wi-Fi credentials and connection profiles; generated `asusd`/`supergfxd` and ROG Aura/user state; raw sysfs controls, daemon databases, and broad `/etc` snapshots |
 | Other applications | Feh themes and visible launcher override; qimgv's colour theme; package presence is recorded in the manifest | Bitwarden vault/account state; qimgv version/window/cache state; browser/Electron profiles, credentials, cookies, caches, game state, and mixed runtime preference files remain local until a stable leaf file is reviewed |
 
 GTK theme selection is already owned by Hyprland's environment and KDE globals. The current GTK CSS files are stale generated Matugen output without tracked source templates, so duplicating them would make the repository less reproducible rather than more complete.
@@ -143,12 +144,20 @@ The adapter script emits the dark UI roles and 12 deterministic numbered accents
 
 ## Apply host-specific system policy
 
-Files below `system/hosts/` are root-owned machine policy, not Stow packages. Inspect and apply them individually. The FA507XV profile records SDDM autologin, Fcitx environment variables, stable storage mounts, the Hyprlock PAM addition, NetworkManager's Wi-Fi power policy, and the Bitwarden/Howdy system-authentication path:
+Files below `system/hosts/` are root-owned machine policy, not Stow packages. Inspect and apply them individually. The FA507XV profile records SDDM autologin, Fcitx environment variables, stable storage mounts, the backup script and timer, Timeshift policy, the Hyprlock PAM addition, NetworkManager's Wi-Fi power policy, and the Bitwarden/Howdy system-authentication path:
 
 ```bash
 diff -u /etc/sddm.conf system/hosts/fa507xv/etc/sddm.conf
 diff -u /etc/environment system/hosts/fa507xv/etc/environment
 diff -u /etc/fstab system/hosts/fa507xv/etc/fstab
+diff -u /etc/timeshift/timeshift.json \
+    system/hosts/fa507xv/etc/timeshift/timeshift.json
+diff -u /etc/systemd/system/mambodot-backup.service \
+    system/hosts/fa507xv/etc/systemd/system/mambodot-backup.service
+diff -u /etc/systemd/system/mambodot-backup.timer \
+    system/hosts/fa507xv/etc/systemd/system/mambodot-backup.timer
+diff -u /usr/local/bin/mambodot-backup \
+    system/hosts/fa507xv/usr/local/bin/mambodot-backup
 diff -u /etc/pam.d/hyprlock system/hosts/fa507xv/etc/pam.d/hyprlock
 diff -u /etc/pam.d/hyprlock-initial system/hosts/fa507xv/etc/pam.d/hyprlock-initial
 diff -u /usr/lib/pam.d/polkit-1 system/hosts/fa507xv/etc/pam.d/polkit-1
@@ -170,6 +179,17 @@ sudo install --backup=numbered -D -m 0644 \
 sudo install --backup=numbered -D -m 0644 \
     system/hosts/fa507xv/etc/fstab /etc/fstab
 sudo install --backup=numbered -D -m 0644 \
+    system/hosts/fa507xv/etc/timeshift/timeshift.json /etc/timeshift/timeshift.json
+sudo install --backup=numbered -D -m 0644 \
+    system/hosts/fa507xv/etc/systemd/system/mambodot-backup.service \
+    /etc/systemd/system/mambodot-backup.service
+sudo install --backup=numbered -D -m 0644 \
+    system/hosts/fa507xv/etc/systemd/system/mambodot-backup.timer \
+    /etc/systemd/system/mambodot-backup.timer
+sudo install --backup=numbered -D -m 0755 \
+    system/hosts/fa507xv/usr/local/bin/mambodot-backup \
+    /usr/local/bin/mambodot-backup
+sudo install --backup=numbered -D -m 0644 \
     system/hosts/fa507xv/etc/pam.d/hyprlock /etc/pam.d/hyprlock
 sudo install --backup=numbered -D -m 0644 \
     system/hosts/fa507xv/etc/pam.d/hyprlock-initial /etc/pam.d/hyprlock-initial
@@ -185,6 +205,7 @@ sudo install --backup=numbered -D -m 0644 \
     system/hosts/fa507xv/usr/share/polkit-1/actions/com.bitwarden.Bitwarden.policy \
     /usr/share/polkit-1/actions/com.bitwarden.Bitwarden.policy
 sudo systemctl daemon-reload
+sudo systemctl enable --now mambodot-backup.timer
 ```
 
 The FA507XV profile keeps SDDM autologin and starts Hyprlock immediately. That cold-start command uses the guaranteed `$HOME/.config` path rather than assuming the optional `XDG_CONFIG_HOME` variable is exported. The first lock uses the dedicated `hyprlock-initial` PAM service and requires the account password, because face authentication proves identity but cannot supply the encryption password needed to unlock GNOME Keyring. This prevents the first secret-using preset application from opening a second keyring prompt. Later explicit, idle, and resume locks use the normal `hyprlock` PAM service: empty Enter only wakes the display, `Space` then `Enter` attempts Howdy, and the account password remains the fallback. Both lock modes share one rendered configuration; only the PAM module and visible unlock hint differ.
@@ -225,6 +246,22 @@ sudo systemctl daemon-reload
 ```
 
 Use `findmnt /mnt/Backup /mnt/Vault` and `lsblk -f` to confirm the UUID-to-path mapping before writing data. Do not force or lazy-unmount a busy backup repository; close its user first.
+
+## Daily backup lifecycle
+
+`mambodot-backup.timer` owns the complete daily lifecycle at 18:00: check AC power and the exact 5 TB Backup UUID, mount `/mnt/Backup`, run Timeshift and Pika sequentially, sync, and perform a normal unmount. The timer is intentionally not persistent: if the laptop is off at 18:00, that day is skipped instead of replaying the job during boot before the initial Hyprlock password has unlocked GNOME Keyring. The routine stops `mnt-Backup.automount` after a successful unmount so background desktop discovery does not immediately wake the HDD. Vault is outside the script and is never mounted, backed up, or unmounted by this service.
+
+Timeshift is the system-recovery layer. Its tracked rsync policy writes to Backup, excludes `/home/kohkohnut-juice/**` and `/root/**`, disables the independent boot schedule, and keeps three daily snapshots. Pika is the encrypted personal-data layer at `/mnt/Backup/pikaBackup`; its application-owned JSON and encryption secret stay outside Git. Disable Pika's internal schedule, enable pruning, and keep 14 daily, 4 weekly, 12 monthly, and 10 yearly archives. The system timer then starts Pika through its D-Bus API and waits for the matching history entry before unmounting.
+
+Validate without mounting or starting a backup:
+
+```bash
+/usr/local/bin/mambodot-backup --check
+systemctl status mambodot-backup.timer
+systemctl list-timers mambodot-backup.timer
+```
+
+Start a full run deliberately with `sudo systemctl start mambodot-backup.service` and follow it with `journalctl -fu mambodot-backup.service`. Stop it with `sudo systemctl stop mambodot-backup.service`; Pika receives `SIGINT`, Borg preserves an incomplete resumable archive, and the cleanup waits before syncing and unmounting. Sleep and shutdown targets conflict with the active service and invoke the same cleanup. The script never creates a missing repository and never force- or lazy-unmounts a busy filesystem. If stopping Pika or unmounting fails, it leaves Backup mounted and sends a critical do-not-unplug notification.
 
 ## Session environment
 
@@ -297,8 +334,8 @@ Stop the shell target before unlinking `hypr`, which owns its unit files. Unlink
 ## Verify
 
 ```bash
-bash -n script/mambodot.sh script/test.sh script/code-oss/install_extensions.sh dot/script/.local/bin/powermenu.sh
-shellcheck script/mambodot.sh script/test.sh script/code-oss/install_extensions.sh dot/script/.local/bin/powermenu.sh
+bash -n script/mambodot.sh script/test.sh script/code-oss/install_extensions.sh dot/script/.local/bin/powermenu.sh system/hosts/fa507xv/usr/local/bin/mambodot-backup
+shellcheck script/mambodot.sh script/test.sh script/code-oss/install_extensions.sh dot/script/.local/bin/powermenu.sh system/hosts/fa507xv/usr/local/bin/mambodot-backup
 ./script/test.sh
 ./script/mambodot.sh doctor
 find dot/hypr/.config/hypr -name '*.lua' -print0 | xargs -0 -n1 luac -p
@@ -306,6 +343,11 @@ Hyprland --verify-config --config "$PWD/dot/hypr/.config/hypr/hyprland.lua"
 diff -u system/hosts/fa507xv/etc/sddm.conf /etc/sddm.conf
 diff -u system/hosts/fa507xv/etc/environment /etc/environment
 diff -u system/hosts/fa507xv/etc/fstab /etc/fstab
+diff -u system/hosts/fa507xv/etc/timeshift/timeshift.json /etc/timeshift/timeshift.json
+diff -u system/hosts/fa507xv/etc/systemd/system/mambodot-backup.service /etc/systemd/system/mambodot-backup.service
+diff -u system/hosts/fa507xv/etc/systemd/system/mambodot-backup.timer /etc/systemd/system/mambodot-backup.timer
+diff -u system/hosts/fa507xv/usr/local/bin/mambodot-backup /usr/local/bin/mambodot-backup
+/usr/local/bin/mambodot-backup --check
 diff -u system/hosts/fa507xv/etc/pam.d/hyprlock /etc/pam.d/hyprlock
 diff -u system/hosts/fa507xv/etc/pam.d/hyprlock-initial /etc/pam.d/hyprlock-initial
 diff -u system/hosts/fa507xv/etc/pam.d/polkit-1 /etc/pam.d/polkit-1
@@ -319,4 +361,4 @@ git diff --check
 git status --short
 ```
 
-The regression suite tests safe linking and unlinking, including the reviewed desktop packages, conflict handling, hostile Stow resource files, sorted machine manifests and doctor drift, the exact vendored MamboColour revision, both semantic adapters, stable UI roles and deterministic accents, strict Code OSS extension synchronization, the shared user-tool path, an AGS production bundle, all seven fixed power-action mappings and both restart-to-Windows failure paths, process-owned default idle inhibition, battery-alert state transitions, the persistent full-charge action, the FA507XV storage, Wi-Fi, and Bitwarden/Howdy host policies, the pre-sleep/post-resume AGS lifecycle, Hyprlock clock refresh, monitor-added workspace initialization, background-workspace attention state, multi-output launcher backdrop and mode-shortcut contracts, hardware telemetry parsers, AGS request grammar, the keybind, schedule, and binary-safe clipboard parser self-checks, systemd shell-unit ownership, monitor-relative sizing, the catch-all display and wallpaper rules, the focused Zoom annotation-toolbar rule, and key Lua helpers. The Hyprland command validates the complete configuration without changing the live session. Physically connect an external display and confirm it opens its first workspace while the original output retains focus and pointer position; then trigger an external browser sign-in, confirm the destination workspace stays highlighted, and visit it to clear the state. In Zoom, open the annotation or highlighter tools and hover their toolbars; confirm the auxiliary toolbar floats above the tiled meeting without reflowing it or losing clicks. Also test display removal, workspace hover/focus restoration, the keybind sheet, both AGS sidebars, all launcher modes, low-battery and rapid-AC warnings, idle inhibition in `systemd-inhibit --list`, notification popups/actions/do-not-disturb/history, text and image clipboard restoration, Howdy-backed Bitwarden unlock with password fallback, input methods, screenshots, media controls, and power actions individually before relying on them. A real hibernate remains deliberate manual validation: after resume, confirm the lock shows current time, the bar and `ags request` respond without a refresh, and exactly one AGS instance is active. Logout, sleep, restart, Windows boot selection, and shutdown are not triggered by the suite.
+The regression suite tests safe linking and unlinking, including the reviewed desktop packages, conflict handling, hostile Stow resource files, sorted machine manifests and doctor drift, the exact vendored MamboColour revision, both semantic adapters, stable UI roles and deterministic accents, strict Code OSS extension synchronization, the shared user-tool path, an AGS production bundle, the daily backup UUID, Timeshift retention, timer, non-force cleanup contract and script syntax, all seven fixed power-action mappings and both restart-to-Windows failure paths, process-owned default idle inhibition, battery-alert state transitions, the persistent full-charge action, the FA507XV storage, Wi-Fi, and Bitwarden/Howdy host policies, the pre-sleep/post-resume AGS lifecycle, Hyprlock clock refresh, monitor-added workspace initialization, background-workspace attention state, multi-output launcher backdrop and mode-shortcut contracts, hardware telemetry parsers, AGS request grammar, the keybind, schedule, and binary-safe clipboard parser self-checks, systemd shell-unit ownership, monitor-relative sizing, the catch-all display and wallpaper rules, the focused Zoom annotation-toolbar rule, and key Lua helpers. The Hyprland command validates the complete configuration without changing the live session. Physically connect an external display and confirm it opens its first workspace while the original output retains focus and pointer position; then trigger an external browser sign-in, confirm the destination workspace stays highlighted, and visit it to clear the state. In Zoom, open the annotation or highlighter tools and hover their toolbars; confirm the auxiliary toolbar floats above the tiled meeting without reflowing it or losing clicks. Also test display removal, workspace hover/focus restoration, the keybind sheet, both AGS sidebars, all launcher modes, low-battery and rapid-AC warnings, idle inhibition in `systemd-inhibit --list`, notification popups/actions/do-not-disturb/history, text and image clipboard restoration, Howdy-backed Bitwarden unlock with password fallback, input methods, screenshots, media controls, and power actions individually before relying on them. A real hibernate remains deliberate manual validation: after resume, confirm the lock shows current time, the bar and `ags request` respond without a refresh, and exactly one AGS instance is active. The first complete Timeshift/Pika cycle and an interrupted run also remain physical checks; verify that the exact Backup filesystem is unmounted afterward. Logout, sleep, restart, Windows boot selection, and shutdown are not triggered by the suite.

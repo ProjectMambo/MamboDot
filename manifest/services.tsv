@@ -1,5 +1,6 @@
 system	NetworkManager.service
 system	bluetooth.service
+system	mambodot-backup.timer
 system	ollama.service
 system	proton.VPN.service
 system	sddm.service

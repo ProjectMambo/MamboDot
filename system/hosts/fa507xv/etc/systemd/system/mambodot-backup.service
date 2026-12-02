@@ -1,0 +1,11 @@
+[Unit]
+Description=MamboDot safe Timeshift and Pika backup
+After=local-fs.target
+Before=sleep.target shutdown.target
+Conflicts=sleep.target shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/mambodot-backup
+TimeoutStartSec=infinity
+TimeoutStopSec=2min

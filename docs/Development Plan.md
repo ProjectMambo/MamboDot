@@ -14,15 +14,15 @@ The plan is authoritative for maintenance order, not a promise of calendar dates
 
 ## Current state
 
-The repository has guarded Stow deployment, package and service inventories, a machine doctor, Lua-driven Hyprland configuration, one systemd-supervised AGS/Astal shell, stable application leaves, explicit host policy, and focused regression checks. All 29 broad delivery phases in the roadmap are implemented. Recent work is incident-driven compatibility and reliability repair rather than unfinished product construction.
+The repository has guarded Stow deployment, package and service inventories, a machine doctor, Lua-driven Hyprland configuration, one systemd-supervised AGS/Astal shell, stable application leaves, explicit host policy, one coordinated Timeshift/Pika backup lifecycle, and focused regression checks. All 30 broad delivery phases in the roadmap are implemented. Recent work is incident-driven compatibility and reliability repair rather than unfinished product construction.
 
-There is no open feature phase. The only known operational follow-ups are one physical hibernate/resume acceptance check after the latest guard changes and two optional privileged host cleanups: remove unsupported `thermald`, and unlink the inert TLP enablement entry before any future TLP installation. Neither justifies a new architecture or speculative automation.
+There is no open feature phase. The known operational follow-ups are the first complete scheduled Timeshift/Pika cycle, one interrupted-backup sleep or shutdown acceptance check, one physical hibernate/resume shell check, and two optional privileged host cleanups: remove unsupported `thermald`, and unlink the inert TLP enablement entry before any future TLP installation. None justifies a new architecture or speculative automation.
 
 ## Target maintenance state
 
 Keep the current workstation reproducible, secure, and dependable through Arch, Hyprland, AGS, application, firmware, and hardware changes. Every maintenance increment should preserve a known-good login path, explicit password fallback for authentication, safe Stow recovery, and one clear owner for session, power, notification, and configuration behavior.
 
-MamboDot remains a personal FA507XV workstation profile. It does not aim to become a distribution-neutral desktop framework, unattended installer, general hardware-control daemon, secret store, session backup system, or compatibility-tested configuration for machines the maintainer does not use.
+MamboDot remains a personal FA507XV workstation profile. It does not aim to become a distribution-neutral desktop framework, unattended installer, general hardware-control daemon, secret store, general-purpose backup framework, or compatibility-tested configuration for machines the maintainer does not use. It owns only this host's backup orchestration and policy; Timeshift, Pika, Borg, the backup contents, and encryption material retain their native ownership.
 
 ## Scope and evidence triggers
 
@@ -44,11 +44,12 @@ Maintenance work enters the plan only through one of these triggers:
 | Desktop behavior | Hyprland owns compositor policy; AGS/Astal owns the bar, launcher, panels, tray presentation, and notification UI; the systemd user target owns their lifecycle |
 | Host inventory and diagnosis | `manifest/` records reviewed packages and services; `doctor` reports drift but never installs, enables, or rewrites the host |
 | Privileged and hardware policy | `system/hosts/fa507xv/` records individually applied policy and patched package recipes; it is never ordinary Stow input |
+| Backup lifecycle | One root systemd timer verifies AC and the stable Backup UUID, runs Timeshift then Pika, waits for their outcomes, and normally unmounts; native tools own snapshots, archives, retention state, and encryption secrets |
 | Shared colour contract | `vendor/mambocolour/` pins one reviewed provider revision; generated Hyprlock and AGS adapters remain MamboDot-owned |
 | Documentation | Canonical pages live in the Notes workspace and synchronize into MamboDot and MamboWiki |
 | Personal and volatile data | Credentials, cookies, vault state, histories, caches, databases, device state, and session state stay outside Git |
 
-Authentication, power, sleep, package, and root-policy changes cross a trust boundary. They must retain password fallback, avoid logging secrets or notification bodies, and never weaken hibernation or device protection to make an integration appear convenient.
+Authentication, power, sleep, backup, package, and root-policy changes cross a trust boundary. They must retain password fallback, avoid logging secrets or notification bodies, never write to an unverified filesystem, and never weaken hibernation, repository, or device protection to make an integration appear convenient.
 
 ## Stage 0: Bound the incident or improvement
 
@@ -76,7 +77,7 @@ Exit gate: MamboDot and MamboWiki contain the same current contract, their check
 
 ## Data, compatibility, and recovery
 
-MamboDot owns configuration, not user data, so it has no database migration path. Git history is the configuration rollback source. Stow operations preview the complete action and never adopt conflicting home files; after a rollback, relink only reviewed affected packages. Root policy is recovered by restoring the previously reviewed file or package and applying it deliberately, not by an automatic repository rollback.
+MamboDot owns configuration and backup orchestration, not user data, archive contents, or encryption keys, so it has no database migration path. Git history is the configuration rollback source. Stow operations preview the complete action and never adopt conflicting home files; after a rollback, relink only reviewed affected packages. Root policy is recovered by restoring the previously reviewed file or package and applying it deliberately, not by an automatic repository rollback. Backup recovery uses Timeshift and Pika/Borg directly; never recreate or replace a missing repository from the orchestration script.
 
 Rolling-system compatibility is evidence-driven. Preserve the existing interface until the installed provider changes, then update the smallest consumer boundary and record the new assumption. Vendored MamboColour updates remain provider-pin changes with regenerated adapters and full consumer checks.
 
@@ -85,8 +86,9 @@ Rolling-system compatibility is evidence-driven. Preserve the existing interface
 Use the narrow check for the touched surface, then the documented repository gate when runtime configuration changes:
 
 ~~~bash
-bash -n script/mambodot.sh script/test.sh script/code-oss/install_extensions.sh dot/script/.local/bin/powermenu.sh
-shellcheck script/mambodot.sh script/test.sh script/code-oss/install_extensions.sh dot/script/.local/bin/powermenu.sh
+bash -n script/mambodot.sh script/test.sh script/code-oss/install_extensions.sh dot/script/.local/bin/powermenu.sh system/hosts/fa507xv/usr/local/bin/mambodot-backup
+shellcheck script/mambodot.sh script/test.sh script/code-oss/install_extensions.sh dot/script/.local/bin/powermenu.sh system/hosts/fa507xv/usr/local/bin/mambodot-backup
+/usr/local/bin/mambodot-backup --check
 lua script/sync_mambocolour.lua --check
 ./script/test.sh
 find dot/hypr/.config/hypr -name '*.lua' -print0 | xargs -0 -n1 luac -p
@@ -113,5 +115,6 @@ No maintenance increment is complete while an earlier exit gate is open. Detaile
 - Several acceptance paths depend on the physical FA507XV, its camera, GPU, displays, firmware, and sleep state and cannot be fully proven in a headless test.
 - Tracking volatile application files would create noisy commits or expose private state; add a leaf only after ordinary-use stability is observed.
 - A second writer for power, idle, notification, authentication, or shell lifecycle can reintroduce failures that static validation misses.
+- Backup safety still depends on a healthy external HDD, an available unlocked user keyring, AC power, and applications releasing the mount; a failed clean stop deliberately leaves the drive mounted rather than forcing it.
 
 Introduce a new delivery phase only when repeated evidence cannot be handled by this maintenance loop or when the supported workstation scope deliberately changes.

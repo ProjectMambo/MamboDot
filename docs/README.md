@@ -12,7 +12,7 @@
   <a href="../LICENSE"><img src="https://img.shields.io/github/license/ProjectMambo/MamboDot?style=flat-square&color=orange" alt="License" /></a>
 </p>
 
-MamboDot is the live, GNU Stow-managed Arch Linux desktop configuration used by Project Mambo. It combines a Lua-driven Hyprland setup with application dotfiles, a vendored MamboColour API snapshot, shell helpers, and a guarded repository command.
+MamboDot is the live, GNU Stow-managed Arch Linux desktop configuration used by Project Mambo. It combines a Lua-driven Hyprland setup with application dotfiles, a vendored MamboColour API snapshot, shell helpers, guarded repository commands, and explicit FA507XV host policy including safe daily backups.
 
 ## Motivation
 
@@ -30,6 +30,7 @@ MamboDot is in active maintenance on the maintainer's Arch Linux workstation; it
 - AGS brightness controls target `nvidia_wmi_ec_backlight` and rely on active-session systemd-logind authorization.
 - Application commands assume the exact programs configured in `variables.lua` and the launch preset.
 - The manifests describe this FA507XV workstation rather than a minimal or distribution-neutral package set.
+- The daily backup policy is fixed to local user `kohkohnut-juice` and Backup UUID `dc7ae905-f48c-4945-a1d2-2d03acc0638b`.
 - Some visual assets and status modules are specific to the maintainer's hardware and home layout.
 
 Adjust these before activating the configuration on another machine.
@@ -38,6 +39,7 @@ Adjust these before activating the configuration on another machine.
 
 - As the workstation owner, I can preview and link only the configuration packages I reviewed without replacing unrelated files.
 - As the workstation owner, I can detect missing packages, disabled services, and bounded managed-dotfile drift without an unattended tool changing the machine.
+- As the workstation owner, I can leave the external Backup disk connected while one daily service mounts it, runs system and personal-data backups sequentially, notifies me, and safely unmounts it.
 - As a maintainer, I can update one pinned MamboColour snapshot, regenerate MamboDot's semantic adapters, and verify the desktop configuration before committing it.
 
 ### Configuration scope
@@ -50,6 +52,7 @@ Adjust these before activating the configuration on another machine.
 - Reviewed Arch/AUR/Flatpak package and system/user service manifests for the current workstation.
 - Stable MamboColour roles shared by Hyprland, Hyprlock, and AGS without depending on provider-internal colour names.
 - Screenshot, clipboard, media, cursor, floating-window, power, and application-launcher helpers.
+- A root-owned 18:00 Timeshift/Pika backup timer with UUID validation, AC gating, graceful interruption, notifications, and normal unmount cleanup.
 - The Zsh `tp` directory-bookmark function.
 - Explicit host policy kept outside normal Stow packages.
 
@@ -78,6 +81,7 @@ Replace that package list with the configuration you reviewed. Do not use `all` 
 | AGS 3, Astal, GTK4, and Sass | Runtime and build packages | Build and run the active bar, launcher, sidebars, and notification UI | System packages recorded in the package manifest; no repository-local version pin | AGS desktop shell | Update the host packages, run the AGS production bundle through `./script/test.sh`, and test the shell on each display |
 | GNU Stow | Deployment tool | Preview, link, and unlink selected configuration packages with leaf symlinks | System package recorded in the package manifest; no repository-local version pin | `script/mambodot.sh link` and `unlink` | Update the system package, then run the guarded link/unlink regression suite before deployment |
 | Bash, Lua, and standard Unix utilities | Tooling | Run repository commands and tests, load the Hyprland configuration, and refresh static colour adapters | System runtimes recorded in the package manifest; no repository-local version pin | Runtime, maintenance, and tests | Update the host runtimes, then run `./script/test.sh`, Lua parsing, and the shell checks |
+| Timeshift, Pika Backup, Borg, and systemd | Host backup runtime | Create separate system-recovery and encrypted personal-data backups while one timer owns the external disk lifecycle | Installed Arch packages and explicit FA507XV policy under `system/hosts/fa507xv/`; Pika secrets and archives remain local | `/mnt/Backup` on the reviewed UUID | Update the native tools deliberately, run `/usr/local/bin/mambodot-backup --check`, validate one full cycle and one graceful interruption, and confirm the filesystem is unmounted |
 | [MamboColour](https://github.com/ProjectMambo/MamboColour) | Vendored Project Mambo sibling library | Provide stable UI roles, zero-based direct colour access, and deterministic accent selection without exposing palette-private names | Exact provider 0.3 revision `c703092a619b3ee9b05503eaf2a553ae52595d35`, recorded in `vendor/mambocolour/REVISION` beside the copied Lua module, four CSV files, and upstream MIT `LICENSE`; it eagerly validates paired schemes, exposes `get(index)` with `len()`, and uses the shared `0..4294967295` (`u32`) seed domain | Hyprland reads the vendored Lua API directly; Hyprlock and AGS use two committed consumer adapters | Replace the source and licence snapshot from one reviewed provider commit, update `REVISION`, run `lua script/sync_mambocolour.lua`, then run `./script/test.sh` and inspect the complete diff |
 | Git and the Project Mambo documentation workspace | Development tools and sibling workspace | Version source, author canonical docs, and synchronize repository/wiki snapshots | System Git plus `notes/Docs/Projects/MamboDot/` and `notes/Scripts/sync_docs.js`; no tool version pin | Maintainer workflow only | Update canonical notes first, synchronize MamboDot and MamboWiki, then validate both generated snapshots |
 
@@ -106,7 +110,7 @@ script/mambodot.sh            safe link/unlink and machine doctor command
 script/sync_mambocolour.lua   consumer-owned semantic adapter generator/checker
 script/test.sh                deployment, provider, and Hyprland regression checks
 script/code-oss/              editor extension installer
-system/hosts/<host>/          reviewed host policy and patched package recipes, applied explicitly
+system/hosts/<host>/          reviewed login, hardware, storage, backup policy, and patched package recipes, applied explicitly
 vendor/mambocolour/           exact Lua API and palette snapshot plus provider revision
 docs/                         operating documentation
 ```
@@ -116,8 +120,9 @@ docs/                         operating documentation
 The repository has a focused local regression suite, but no CI workflow. Before committing configuration changes, run the available checks and inspect the exact diff:
 
 ```bash
-bash -n script/mambodot.sh script/test.sh script/code-oss/install_extensions.sh dot/script/.local/bin/powermenu.sh
-shellcheck script/mambodot.sh script/test.sh script/code-oss/install_extensions.sh dot/script/.local/bin/powermenu.sh
+bash -n script/mambodot.sh script/test.sh script/code-oss/install_extensions.sh dot/script/.local/bin/powermenu.sh system/hosts/fa507xv/usr/local/bin/mambodot-backup
+shellcheck script/mambodot.sh script/test.sh script/code-oss/install_extensions.sh dot/script/.local/bin/powermenu.sh system/hosts/fa507xv/usr/local/bin/mambodot-backup
+/usr/local/bin/mambodot-backup --check
 lua script/sync_mambocolour.lua --check
 ./script/test.sh
 find dot/hypr/.config/hypr -name '*.lua' -print0 | xargs -0 -n1 luac -p

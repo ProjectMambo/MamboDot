@@ -129,6 +129,29 @@ The left panel is a two-column, no-scroll dashboard at 1080p. It shows battery h
 
 Top-right notification popups support sender actions and dismissal. Do-not-disturb suppresses and clears popups while notifications continue into active state and session history. Resolved notifications cannot be restored because their sender context may no longer exist, and history intentionally resets with AGS rather than persisting notification contents.
 
+## Daily backups
+
+The enabled system timer starts one coordinated backup at 18:00 each day:
+
+```bash
+systemctl status mambodot-backup.timer
+systemctl list-timers mambodot-backup.timer
+/usr/local/bin/mambodot-backup --check
+journalctl -u mambodot-backup.service
+```
+
+The read-only `--check` verifies the fixed Backup UUID, Pika repository path and lifecycle settings, Timeshift policy, required commands, user session bus, and idle Pika state. The timer runs only on AC power. It is intentionally not persistent: a powered-off 18:00 trigger is skipped rather than replayed during boot before Hyprlock has unlocked GNOME Keyring. It mounts `/mnt/Backup`, verifies UUID `dc7ae905-f48c-4945-a1d2-2d03acc0638b`, runs the due Timeshift system snapshot, then starts Pika through its supported D-Bus API and waits for Pika's persisted outcome. Timeshift excludes `/home` and `/root` and keeps three daily system snapshots; encrypted Pika archives own the home-data backup and prune with the configured 14 daily, 4 weekly, 12 monthly, and 10 yearly retention. Pika's internal schedule stays disabled so only this system service owns the disk lifecycle.
+
+After both tools finish, the service syncs the filesystem, performs a normal non-force unmount, and stops the automount so desktop discovery cannot immediately wake the HDD again. Start and final state are announced through desktop notifications. A missing drive, wrong UUID, missing repository, failed snapshot, failed Pika outcome, or busy unmount is reported and never causes repository creation, a forced unmount, or a write to Vault.
+
+Stop an active run safely with:
+
+```bash
+sudo systemctl stop mambodot-backup.service
+```
+
+The stop path sends Pika `SIGINT`, which asks Borg to save an incomplete resumable backup, waits for it to settle, syncs, and unmounts. The unit conflicts with system sleep and shutdown targets, so suspend, hibernate, restart, and shutdown use the same cleanup path. If Pika cannot stop or the filesystem remains busy, the drive is deliberately left mounted and a critical notification says not to unplug it.
+
 ## Power actions
 
 After the `script` Stow package is linked, the shared backend accepts one fixed action:

@@ -663,4 +663,35 @@ if awk '$2 == "/mnt/Vault" && $1 != "UUID=1EB3-3D40" { found = 1 } END { exit !f
     exit 1
 fi
 
+backup_script="$PROJECT_DIR/system/hosts/fa507xv/usr/local/bin/mambodot-backup"
+backup_service="$PROJECT_DIR/system/hosts/fa507xv/etc/systemd/system/mambodot-backup.service"
+backup_timer="$PROJECT_DIR/system/hosts/fa507xv/etc/systemd/system/mambodot-backup.timer"
+timeshift_config="$PROJECT_DIR/system/hosts/fa507xv/etc/timeshift/timeshift.json"
+shellcheck "$backup_script"
+[[ -x "$backup_script" ]]
+grep -Fq 'readonly BACKUP_UUID="dc7ae905-f48c-4945-a1d2-2d03acc0638b"' \
+    "$backup_script"
+grep -Fq 'org.gnome.World.PikaBackup1.StartBackup' "$backup_script"
+grep -Fq '/usr/bin/timeshift --check --scripted --quiet' "$backup_script"
+grep -Fq 'trap cleanup EXIT' "$backup_script"
+grep -Fq 'Conflicts=sleep.target shutdown.target' "$backup_service"
+grep -Fq 'OnCalendar=*-*-* 18:00:00' "$backup_timer"
+grep -Fq 'Persistent=false' "$backup_timer"
+if grep -Eq 'umount[^[:cntrl:]]+(-f|-l|--force|--lazy)' "$backup_script"; then
+    echo 'backup cleanup must not force or lazy-unmount the repository' >&2
+    exit 1
+fi
+jq -e '
+    .backup_device_uuid == "dc7ae905-f48c-4945-a1d2-2d03acc0638b" and
+    .btrfs_mode == "false" and
+    .schedule_daily == "true" and .schedule_boot == "false" and
+    .count_daily == "3" and
+    (.exclude | index("/home/kohkohnut-juice/**")) != null and
+    (.exclude | index("/root/**")) != null
+' "$timeshift_config" >/dev/null
+if "$backup_script" invalid >/dev/null 2>&1; then
+    echo 'backup routine should reject unknown arguments' >&2
+    exit 1
+fi
+
 echo 'MamboDot checks passed'

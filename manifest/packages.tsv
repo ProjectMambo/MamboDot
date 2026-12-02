@@ -76,6 +76,7 @@ arch	libmm-glib
 arch	libndp
 arch	libnewt
 arch	libnma
+arch	libnotify
 arch	libpulse
 arch	libreoffice-fresh
 arch	libteam
@@ -152,6 +153,7 @@ arch	tmux
 arch	tree
 arch	ttf-jetbrains-mono-nerd
 arch	usbmuxd
+arch	util-linux
 arch	vlc
 arch	vlc-plugin-ffmpeg
 arch	wev

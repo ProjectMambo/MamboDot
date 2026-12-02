@@ -1,6 +1,6 @@
 ---
 title: Roadmap
-description: Historical record of implemented deployment, session, display, AGS shell, and workstation coverage.
+description: Historical record of implemented deployment, session, display, AGS shell, storage safety, and workstation coverage.
 order: 40
 ---
 
@@ -20,9 +20,9 @@ Use GNU Stow for portable, user-owned text configuration:
 | Code OSS settings/keybindings/extensions, Dolphin, KDE, Fcitx, GTK, and XDG defaults | Reviewed leaf files only, when stable across reinstalls |
 | Credentials, cookies, caches, histories, databases, device state, window/session state, and generated runtime files | Never tracked |
 | Obsidian vault and `.obsidian` | Owned by the Notes project; MamboDot owns only the AGS reader and optional `MAMBO_NOTES_DIR` override |
-| Root-owned hardware and login policy | Explicit `system/hosts/<host>/` files applied individually, never normal Stow or wholesale daemon state |
+| Root-owned hardware, login, and backup policy | Explicit `system/hosts/<host>/` files applied individually, never normal Stow or wholesale daemon state |
 
-Coverage now includes reviewed Arch/AUR/Flatpak and enabled-service manifests, a read-only machine doctor with bounded managed-dotfile drift checks, Git identity and defaults, every installed Code OSS extension ID, stable Dolphin, KDE, FeatherPad, qimgv, and Input Remapper leaf settings, Fcitx5 preferences, Feh launcher visibility, ROG Control Center shell-ownership preferences, and the FA507XV SDDM/Fcitx/PAM/Polkit host policy. Browser and Electron profiles, Bitwarden vault state, credentials, histories, learned input data, generated daemon state, and mixed runtime preference files remain local. Additional application settings should be added only when a stable leaf file has a clear owner and does not dirty the repository during ordinary use.
+Coverage now includes reviewed Arch/AUR/Flatpak and enabled-service manifests, a read-only machine doctor with bounded managed-dotfile drift checks, Git identity and defaults, every installed Code OSS extension ID, stable Dolphin, KDE, FeatherPad, qimgv, and Input Remapper leaf settings, Fcitx5 preferences, Feh launcher visibility, ROG Control Center shell-ownership preferences, the FA507XV SDDM/Fcitx/PAM/Polkit host policy, and one UUID-guarded daily Timeshift/Pika lifecycle for the external Backup disk. Backup contents, Pika history and encryption material, browser and Electron profiles, Bitwarden vault state, credentials, learned input data, generated daemon state, and mixed runtime preference files remain local. Additional application settings should be added only when a stable leaf file has a clear owner and does not dirty the repository during ordinary use.
 
 ## AGS desktop shell
 
@@ -77,5 +77,6 @@ After propagating the session environment, Hyprland starts one Stow-managed syst
 27. **Session authentication and fullscreen compatibility — implemented:** ignore empty wake submissions and add Howdy with password fallback to Hyprlock, make maximized workspaces edge-to-edge for IME-safe Pinyin and Mozc input, keep Obsidian in that client-fullscreen state, and unmap the AGS bar whenever the active workspace is fullscreen, including when AGS starts after hibernation.
 28. **Post-upgrade session compatibility — implemented:** migrate the Hyprland group-lock binding to its table API, make the main fullscreen binding IME-safe, keep Fcitx5 supervised across output loss, guard AGS against the transient null workspace exposed by output hot-plug, and document rebuilding Howdy's native Python dependency after a shared-library ABI change.
 29. **Launcher and secure hibernation compatibility — implemented:** defer the modifier-only AGS launcher until `SUPER` is released, retain ordinary `SUPER` chords, verify the Bitwarden Polkit/Howdy route separately from its required first process unlock, and wait for Bitwarden's `memfd_secret` holder to release before hibernating.
+30. **Safe daily backups — implemented:** give one root systemd timer ownership of the 18:00 Backup-disk lifecycle, verify AC power and the stable ext4 UUID, run due Timeshift system snapshots before encrypted Pika home archives, wait for Pika's persisted outcome, notify start and finish, and sync plus normally unmount without ever creating a missing repository or force-unmounting a busy disk; sleep and shutdown use the same graceful interruption path.
 
 No broad repository delivery phase remains. Linux Bitwarden still requires a master-password or PIN unlock after every application process start; Howdy applies only to later locks in that process. Two optional root cleanups remain on this host: remove unsupported `thermald`, and unlink the inert TLP enablement entry before any future TLP installation. Future coverage stays incremental: add only stable, credential-free leaves that ordinary application use does not rewrite. Never add `auto-cpufreq`, power-profiles-daemon, or TLP alongside the selected `asusd` owner. See the [ASUS Linux Arch guide](https://asus-linux.org/guides/arch-guide/) before changing ownership.

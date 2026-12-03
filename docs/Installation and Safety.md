@@ -274,7 +274,7 @@ The active login path is `SDDM` → the standard Hyprland session → `/usr/bin/
 | Owner | Responsibility |
 |---|---|
 | SDDM's standard Hyprland desktop entry | Session identity: `XDG_CURRENT_DESKTOP`, `XDG_SESSION_DESKTOP`, and `XDG_SESSION_TYPE` |
-| `variables.lua` | XDG base directories, Qt/GTK preferences, and the user-tool `PATH` for applications launched by Hyprland |
+| `variables.lua` | XDG base directories, Qt/GTK and Java/Swing compatibility preferences, and the user-tool `PATH` for applications launched by Hyprland |
 | `exec.lua` | Propagate the environment, including `PATH`, once to D-Bus and the systemd user manager, then start `mambodot-shell.target` |
 | Tracked `/etc/environment` host policy | Fcitx input-method variables |
 | `.zshenv` | Apply the same user-tool path prefix to every Zsh, including TTY and SSH shells |
@@ -283,6 +283,8 @@ The active login path is `SDDM` → the standard Hyprland session → `/usr/bin/
 UWSM is not installed or required. Do not select the optional `Hyprland (uwsm-managed)` session unless a later phase deliberately migrates the complete login lifecycle to UWSM.
 
 The shared user-tool prefix is `$HOME/.local/bin`, `$HOME/.npm-global/bin`, `$HOME/.cargo/bin`, and `$HOME/.local/share/JetBrains/Toolbox/scripts`, followed by the inherited system path with duplicates removed.
+
+`_JAVA_AWT_WM_NONREPARENTING=1` tells Java/Swing applications that Hyprland is a non-reparenting window manager. It is propagated before the systemd-managed AGS launcher starts so ATLauncher and other Swing windows use the same repaint-safe environment as an interactive terminal.
 
 A fresh login, preferably a reboot on the autologin host, is the complete way to apply environment changes. `hyprctl reload` updates future Hyprland-launched applications but cannot replace variables already inherited by the compositor or running services; the startup propagation updates future D-Bus and systemd user activations. After login, verify that every layer agrees and that `KDE_SESSION_VERSION` is absent:
 

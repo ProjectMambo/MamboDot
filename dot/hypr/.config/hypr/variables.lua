@@ -34,6 +34,9 @@ M.env = {
     QT_STYLE_OVERRIDE           = "Breeze",
     QT_AUTO_SCREEN_SCALE_FACTOR = "1",
     GTK_THEME                   = "Breeze-Dark",
+
+    -- Keep Java/Swing windows repainting under Hyprland's non-reparenting WM.
+    _JAVA_AWT_WM_NONREPARENTING = "1",
 }
 for k, v in pairs(M.env) do
     hl.env(k, v)

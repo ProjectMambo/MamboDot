@@ -482,10 +482,12 @@ grep -Fq 'hl.on("monitor.added"' \
     "$PROJECT_DIR/dot/hypr/.config/hypr/script/monitor.lua"
 
 [[ "$(grep -Fc 'dbus-update-activation-environment --systemd' "$session_exec")" -eq 1 ]]
+grep -Fq '_JAVA_AWT_WM_NONREPARENTING = "1"' "$session_vars"
 grep -Fq 'XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE' "$session_exec"
 grep -Fq -- '--systemd PATH XDG_CURRENT_DESKTOP' "$session_exec"
 grep -Fq 'WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE' "$session_exec"
-grep -Fq 'GTK_THEME && systemctl --user restart mambodot-shell.target' "$session_exec"
+grep -Fq 'GTK_THEME _JAVA_AWT_WM_NONREPARENTING && systemctl --user restart mambodot-shell.target' \
+    "$session_exec"
 [[ "$(grep -Fc 'systemctl --user restart mambodot-shell.target' "$session_exec")" -eq 1 ]]
 [[ "$(grep -Fc 'systemctl --user stop mambodot-shell.target' "$session_exec")" -eq 1 ]]
 grep -Fq 'hyprlock --config $HOME/.config/hypr/hyprlock-initial.conf' "$session_exec"

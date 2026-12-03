@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2016 # Tests intentionally emit and match literal shell syntax.
 set -euo pipefail
 
 SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
@@ -146,9 +147,18 @@ printf '%s\n' \
     '[[ ${MAMBODOT_TEST_FAIL:-} != "${0##*/}" ]]' \
     > "$POWER_BIN/mock"
 chmod +x "$POWER_BIN/mock"
-for command in flatpak hyprshutdown pkexec systemctl; do
+for command in flatpak fusermount3 hyprshutdown pkexec systemctl; do
     ln -s mock "$POWER_BIN/$command"
 done
+printf '%s\n' \
+    '#!/usr/bin/env bash' \
+    '[[ ${MAMBODOT_TEST_STUCK_KIO:-} == 1 ]] && printf "D KIO::WorkerThre request_wait_answer\n"' \
+    > "$POWER_BIN/ps"
+printf '%s\n' \
+    '#!/usr/bin/env bash' \
+    '[[ ${MAMBODOT_TEST_STUCK_KIO:-} == 1 ]] && printf "/run/user/1000/kio-fuse-test\n"' \
+    > "$POWER_BIN/findmnt"
+chmod +x "$POWER_BIN/ps" "$POWER_BIN/findmnt"
 
 for action in shutdown hibernate reboot suspend logout; do
     MAMBODOT_TEST_LOG="$POWER_LOG" PATH="$POWER_BIN:/usr/bin:/bin" \
@@ -180,6 +190,18 @@ FAILED_FLATPAK_LOG="$TEST_ROOT/power-failed-flatpak.log"
 MAMBODOT_TEST_LOG="$FAILED_FLATPAK_LOG" MAMBODOT_TEST_FAIL=flatpak \
     PATH="$POWER_BIN:/usr/bin:/bin" "$POWER_MENU" hibernate
 [[ "$(cat "$FAILED_FLATPAK_LOG")" == $'flatpak|kill|com.bitwarden.desktop\nsystemctl|hibernate' ]]
+STUCK_KIO_LOG="$TEST_ROOT/power-stuck-kio.log"
+MAMBODOT_TEST_LOG="$STUCK_KIO_LOG" MAMBODOT_TEST_STUCK_KIO=1 \
+    PATH="$POWER_BIN:/usr/bin:/bin" "$POWER_MENU" hibernate
+[[ "$(cat "$STUCK_KIO_LOG")" == $'flatpak|kill|com.bitwarden.desktop\nfusermount3|-uz|--|/run/user/1000/kio-fuse-test\nsystemctl|--user|restart|kio-fuse.service\nsystemctl|hibernate' ]]
+FAILED_KIO_LOG="$TEST_ROOT/power-failed-kio.log"
+if MAMBODOT_TEST_LOG="$FAILED_KIO_LOG" MAMBODOT_TEST_STUCK_KIO=1 \
+    MAMBODOT_TEST_FAIL=systemctl PATH="$POWER_BIN:/usr/bin:/bin" \
+    "$POWER_MENU" hibernate >/dev/null 2>&1; then
+    echo 'hibernate should stop when the stuck KIO service cannot restart' >&2
+    exit 1
+fi
+[[ "$(cat "$FAILED_KIO_LOG")" == $'flatpak|kill|com.bitwarden.desktop\nfusermount3|-uz|--|/run/user/1000/kio-fuse-test\nsystemctl|--user|restart|kio-fuse.service' ]]
 BLOCKED_DISK="$TEST_ROOT/power-disk"
 printf '[disabled]\n' > "$BLOCKED_DISK"
 # shellcheck disable=SC2016 # This line forms a generated test double.

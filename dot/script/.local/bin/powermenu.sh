@@ -8,12 +8,29 @@ usage() {
     printf 'Usage: %s <shutdown|hibernate|reboot|windows|suspend|logout|lock>\n' "${0##*/}"
 }
 
+reset_stuck_kio_fuse() {
+    if ! ps -eLo stat=,comm=,wchan= | awk \
+        '$1 ~ /^D/ && $2 == "KIO::WorkerThre" && $3 == "request_wait_answer" { stuck = 1 } END { exit !stuck }'; then
+        return
+    fi
+
+    while IFS= read -r mountpoint; do
+        fusermount3 -uz -- "$mountpoint"
+    done < <(findmnt -rn -t fuse.kio-fuse -o TARGET)
+
+    if ! systemctl --user restart kio-fuse.service; then
+        printf 'Could not reset the stuck KDE file-search service; hibernate cancelled.\n' >&2
+        return 1
+    fi
+}
+
 run_action() {
     case "$1" in
         shutdown) systemctl poweroff ;;
         hibernate)
             # Bitwarden's memfd_secret backend disables kernel hibernation while running.
             flatpak kill com.bitwarden.desktop 2>/dev/null || true
+            reset_stuck_kio_fuse
             for _ in {1..40}; do
                 if [[ -r $HIBERNATE_STATE_FILE ]] && ! grep -qw disabled "$HIBERNATE_STATE_FILE"; then
                     systemctl hibernate

@@ -534,7 +534,7 @@ grep -Fq 'before_sleep_cmd = loginctl lock-session; systemctl --user stop mambod
     "$idle_config"
 grep -Fq 'after_sleep_cmd = systemctl --user start mambodot-ags.service' "$idle_config"
 grep -Fq '$mambodot_pam_module = hyprlock' "$lock_config"
-grep -Fq '$mambodot_unlock_hint = PASSWORD · FACE: SPACE + ENTER' "$lock_config"
+grep -Fq '$mambodot_unlock_hint = FACE ACTIVE · PASSWORD FALLBACK' "$lock_config"
 grep -Fq '$mambodot_pam_module = hyprlock-initial' "$initial_lock_config"
 grep -Fq '$mambodot_unlock_hint = PASSWORD REQUIRED AFTER BOOT' "$initial_lock_config"
 grep -Fq 'module = $mambodot_pam_module' "$common_lock_config"
@@ -671,8 +671,10 @@ shellcheck "$backup_script"
 [[ -x "$backup_script" ]]
 grep -Fq 'readonly BACKUP_UUID="dc7ae905-f48c-4945-a1d2-2d03acc0638b"' \
     "$backup_script"
+grep -Fq "readlink -f \"/dev/disk/by-uuid/\$BACKUP_UUID\"" "$backup_script"
 grep -Fq 'org.gnome.World.PikaBackup1.StartBackup' "$backup_script"
-grep -Fq '/usr/bin/timeshift --check --scripted --quiet' "$backup_script"
+grep -Fq '/usr/bin/timeshift --create --tags D --scripted --quiet' "$backup_script"
+grep -Fq "printf 'MamboDot backup: %s\\n'" "$backup_script"
 grep -Fq 'trap cleanup EXIT' "$backup_script"
 grep -Fq 'Conflicts=sleep.target shutdown.target' "$backup_service"
 grep -Fq 'OnCalendar=*-*-* 18:00:00' "$backup_timer"
@@ -684,7 +686,9 @@ fi
 jq -e '
     .backup_device_uuid == "dc7ae905-f48c-4945-a1d2-2d03acc0638b" and
     .btrfs_mode == "false" and
-    .schedule_daily == "true" and .schedule_boot == "false" and
+    .schedule_monthly == "false" and .schedule_weekly == "false" and
+    .schedule_daily == "false" and .schedule_hourly == "false" and
+    .schedule_boot == "false" and
     .count_daily == "3" and
     (.exclude | index("/home/kohkohnut-juice/**")) != null and
     (.exclude | index("/root/**")) != null

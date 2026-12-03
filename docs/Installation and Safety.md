@@ -150,8 +150,10 @@ Files below `system/hosts/` are root-owned machine policy, not Stow packages. In
 diff -u /etc/sddm.conf system/hosts/fa507xv/etc/sddm.conf
 diff -u /etc/environment system/hosts/fa507xv/etc/environment
 diff -u /etc/fstab system/hosts/fa507xv/etc/fstab
-diff -u /etc/timeshift/timeshift.json \
-    system/hosts/fa507xv/etc/timeshift/timeshift.json
+diff -u \
+    <(jq 'del(.snapshot_size, .snapshot_count)' /etc/timeshift/timeshift.json) \
+    <(jq 'del(.snapshot_size, .snapshot_count)' \
+        system/hosts/fa507xv/etc/timeshift/timeshift.json)
 diff -u /etc/systemd/system/mambodot-backup.service \
     system/hosts/fa507xv/etc/systemd/system/mambodot-backup.service
 diff -u /etc/systemd/system/mambodot-backup.timer \
@@ -208,7 +210,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now mambodot-backup.timer
 ```
 
-The FA507XV profile keeps SDDM autologin and starts Hyprlock immediately. That cold-start command uses the guaranteed `$HOME/.config` path rather than assuming the optional `XDG_CONFIG_HOME` variable is exported. The first lock uses the dedicated `hyprlock-initial` PAM service and requires the account password, because face authentication proves identity but cannot supply the encryption password needed to unlock GNOME Keyring. This prevents the first secret-using preset application from opening a second keyring prompt. Later explicit, idle, and resume locks use the normal `hyprlock` PAM service: empty Enter only wakes the display, `Space` then `Enter` attempts Howdy, and the account password remains the fallback. Both lock modes share one rendered configuration; only the PAM module and visible unlock hint differ.
+The FA507XV profile keeps SDDM autologin and starts Hyprlock immediately. That cold-start command uses the guaranteed `$HOME/.config` path rather than assuming the optional `XDG_CONFIG_HOME` variable is exported. The first lock uses the dedicated `hyprlock-initial` PAM service and requires the account password, because face authentication proves identity but cannot supply the encryption password needed to unlock GNOME Keyring. This prevents the first secret-using preset application from opening a second keyring prompt. Later explicit, idle, and resume locks use the normal `hyprlock` PAM service; Hyprlock 0.9.7 starts the Howdy PAM conversation immediately, while the account password remains the fallback and empty Enter is still ignored as a wake-only action. Both lock modes share one rendered configuration; only the PAM module and visible unlock hint differ.
 
 Bitwarden's Flatpak requires its official host Polkit action before **Unlock with system authentication** can work. Use Bitwarden Desktop 2026.2.1 or newer: version 2026.1.0 submitted a Polkit process subject without a UID and failed before PAM or Howdy could open the camera; the upstream fix shipped in 2026.2.1. The tracked action grants only active local users an `auth_self` challenge. The `polkit-1` PAM override tries Howdy first and falls back to the normal password stack, while the systemd drop-in exposes only Video4Linux devices to Polkit's sandboxed helper instead of the former unrestricted device policy. See [Bitwarden issue 14263](https://github.com/bitwarden/clients/issues/14263) for the Flatpak failure and fix.
 
@@ -251,7 +253,9 @@ Use `findmnt /mnt/Backup /mnt/Vault` and `lsblk -f` to confirm the UUID-to-path 
 
 `mambodot-backup.timer` owns the complete daily lifecycle at 18:00: check AC power and the exact 5 TB Backup UUID, mount `/mnt/Backup`, run Timeshift and Pika sequentially, sync, and perform a normal unmount. The timer is intentionally not persistent: if the laptop is off at 18:00, that day is skipped instead of replaying the job during boot before the initial Hyprlock password has unlocked GNOME Keyring. The routine stops `mnt-Backup.automount` after a successful unmount so background desktop discovery does not immediately wake the HDD. Vault is outside the script and is never mounted, backed up, or unmounted by this service.
 
-Timeshift is the system-recovery layer. Its tracked rsync policy writes to Backup, excludes `/home/kohkohnut-juice/**` and `/root/**`, disables the independent boot schedule, and keeps three daily snapshots. Pika is the encrypted personal-data layer at `/mnt/Backup/pikaBackup`; its application-owned JSON and encryption secret stay outside Git. Disable Pika's internal schedule, enable pruning, and keep 14 daily, 4 weekly, 12 monthly, and 10 yearly archives. The system timer then starts Pika through its D-Bus API and waits for the matching history entry before unmounting.
+Timeshift is the system-recovery layer. Its tracked rsync policy writes to Backup, excludes `/home/kohkohnut-juice/**` and `/root/**`, disables every native schedule, and keeps three daily snapshots. The system timer explicitly creates one `D`-tagged snapshot per run, avoiding a second scheduler and an immediate post-mount UUID metadata race by comparing the mounted block device with the stable UUID symlink. Pika is the encrypted personal-data layer at `/mnt/Backup/pikaBackup`; its application-owned JSON and encryption secret stay outside Git. Disable Pika's internal schedule, enable pruning, and keep 14 daily, 4 weekly, 12 monthly, and 10 yearly archives. The system timer then starts Pika through its D-Bus API and waits for the matching history entry before unmounting. Final success, postponement, interruption, and failure reasons are retained in `journalctl -u mambodot-backup.service` even when the desktop notification is missed.
+
+Timeshift rewrites only the `snapshot_size` and `snapshot_count` runtime counters after a snapshot. The policy comparison commands below remove those two fields before diffing; `mambodot-backup --check` remains the authoritative read-only safety validation.
 
 Validate without mounting or starting a backup:
 
@@ -343,7 +347,10 @@ Hyprland --verify-config --config "$PWD/dot/hypr/.config/hypr/hyprland.lua"
 diff -u system/hosts/fa507xv/etc/sddm.conf /etc/sddm.conf
 diff -u system/hosts/fa507xv/etc/environment /etc/environment
 diff -u system/hosts/fa507xv/etc/fstab /etc/fstab
-diff -u system/hosts/fa507xv/etc/timeshift/timeshift.json /etc/timeshift/timeshift.json
+diff -u \
+    <(jq 'del(.snapshot_size, .snapshot_count)' \
+        system/hosts/fa507xv/etc/timeshift/timeshift.json) \
+    <(jq 'del(.snapshot_size, .snapshot_count)' /etc/timeshift/timeshift.json)
 diff -u system/hosts/fa507xv/etc/systemd/system/mambodot-backup.service /etc/systemd/system/mambodot-backup.service
 diff -u system/hosts/fa507xv/etc/systemd/system/mambodot-backup.timer /etc/systemd/system/mambodot-backup.timer
 diff -u system/hosts/fa507xv/usr/local/bin/mambodot-backup /usr/local/bin/mambodot-backup

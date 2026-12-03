@@ -63,7 +63,7 @@ on_ac_power() {
 check_configuration() {
     local command
 
-    for command in gdbus findmnt jq notify-send runuser sync systemctl timeshift; do
+    for command in gdbus findmnt jq notify-send readlink runuser sync systemctl timeshift; do
         [[ -x "/usr/bin/$command" ]] || {
             printf 'Missing required command: /usr/bin/%s\n' "$command" >&2
             return 1
@@ -90,7 +90,10 @@ check_configuration() {
     /usr/bin/jq -e --arg uuid "$BACKUP_UUID" '
         .backup_device_uuid == $uuid and
         .btrfs_mode == "false" and
-        .schedule_daily == "true" and
+        .schedule_monthly == "false" and
+        .schedule_weekly == "false" and
+        .schedule_daily == "false" and
+        .schedule_hourly == "false" and
         .schedule_boot == "false" and
         (.exclude | index("/home/kohkohnut-juice/**")) != null and
         (.exclude | index("/root/**")) != null
@@ -160,6 +163,8 @@ cleanup() {
         esac
     fi
 
+    printf 'MamboDot backup: %s\n' "$final_message"
+
     exit "$exit_status"
 }
 
@@ -204,7 +209,7 @@ run_pika() {
 }
 
 run_backup() {
-    local mounted_uuid
+    local expected_device mounted_source
 
     [[ $EUID -eq 0 ]] || {
         printf 'Run the backup routine as root.\n' >&2
@@ -235,8 +240,14 @@ run_backup() {
         return 1
     fi
     backup_mounted=1
-    mounted_uuid="$(/usr/bin/findmnt -rn -M "$BACKUP_MOUNT" -o UUID)"
-    [[ "$mounted_uuid" == "$BACKUP_UUID" ]] || {
+    if ! mounted_source="$(/usr/bin/findmnt -rn -M "$BACKUP_MOUNT" -o SOURCE)" ||
+        [[ -z "$mounted_source" ]] ||
+        ! mounted_source="$(/usr/bin/readlink -f "$mounted_source")" ||
+        ! expected_device="$(/usr/bin/readlink -f "/dev/disk/by-uuid/$BACKUP_UUID")"; then
+        final_message="Mounted Backup identity could not be resolved; no backup was started."
+        return 1
+    fi
+    [[ -n "$mounted_source" && "$mounted_source" == "$expected_device" ]] || {
         final_message="Mounted drive UUID did not match Backup; no backup was started."
         return 1
     }
@@ -248,7 +259,7 @@ run_backup() {
     notify_user normal "Daily backup started" \
         "Timeshift will run first, followed by Pika Backup."
 
-    /usr/bin/timeshift --check --scripted --quiet &
+    /usr/bin/timeshift --create --tags D --scripted --quiet &
     timeshift_pid=$!
     if ! wait "$timeshift_pid"; then
         timeshift_pid=""

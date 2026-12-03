@@ -16,7 +16,7 @@ The plan is authoritative for maintenance order, not a promise of calendar dates
 
 The repository has guarded Stow deployment, package and service inventories, a machine doctor, Lua-driven Hyprland configuration, one systemd-supervised AGS/Astal shell, stable application leaves, explicit host policy, one coordinated Timeshift/Pika backup lifecycle, and focused regression checks. All 30 broad delivery phases in the roadmap are implemented. Recent work is incident-driven compatibility and reliability repair rather than unfinished product construction.
 
-There is no open feature phase. The known operational follow-ups are the first complete scheduled Timeshift/Pika cycle, one interrupted-backup sleep or shutdown acceptance check, one physical hibernate/resume shell check, and two optional privileged host cleanups: remove unsupported `thermald`, and unlink the inert TLP enablement entry before any future TLP installation. None justifies a new architecture or speculative automation.
+There is no open feature phase. A complete Timeshift/Pika run passed live acceptance on 2026-12-03, including the persisted outcomes, filesystem sync, normal Backup unmount, and automount shutdown. The remaining operational follow-ups are one interrupted-backup sleep or shutdown acceptance check, one physical hibernate/resume shell check, and two optional privileged host cleanups: remove unsupported `thermald`, and unlink the inert TLP enablement entry before any future TLP installation. None justifies a new architecture or speculative automation.
 
 ## Target maintenance state
 

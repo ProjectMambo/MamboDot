@@ -137,15 +137,15 @@ cleanup() {
     fi
 
     if ((backup_mounted)); then
-        if /usr/bin/findmnt -rn -M "$BACKUP_MOUNT" >/dev/null; then
+        if ! /usr/bin/systemctl stop "$BACKUP_AUTOMOUNT_UNIT"; then
+            unmount_failed=1
+            exit_status=1
+        elif /usr/bin/findmnt -rn --real -M "$BACKUP_MOUNT" >/dev/null; then
             /usr/bin/sync -f "$BACKUP_MOUNT" || exit_status=1
             if ! /usr/bin/systemctl stop "$BACKUP_MOUNT_UNIT"; then
                 unmount_failed=1
                 exit_status=1
             fi
-        fi
-        if ((unmount_failed == 0)); then
-            /usr/bin/systemctl stop "$BACKUP_AUTOMOUNT_UNIT" 2>/dev/null || true
         fi
     fi
 
@@ -240,7 +240,7 @@ run_backup() {
         return 1
     fi
     backup_mounted=1
-    if ! mounted_source="$(/usr/bin/findmnt -rn -M "$BACKUP_MOUNT" -o SOURCE)" ||
+    if ! mounted_source="$(/usr/bin/findmnt -rn --real -M "$BACKUP_MOUNT" -o SOURCE)" ||
         [[ -z "$mounted_source" ]] ||
         ! mounted_source="$(/usr/bin/readlink -f "$mounted_source")" ||
         ! expected_device="$(/usr/bin/readlink -f "/dev/disk/by-uuid/$BACKUP_UUID")"; then

@@ -25,7 +25,7 @@ MamboDot is in active maintenance on the maintainer's Arch Linux workstation; it
 ### Machine assumptions
 
 - The checkout lives at `$HOME/ProjectMambo/MamboDot`.
-- Displays use their preferred mode, automatic placement, and scale 1; review the catch-all rule if an output needs a different arrangement.
+- Displays use their preferred mode, automatic placement, and scale 1. This FA507XV profile pins `DP-9` to the desk display's known-safe 1920×1080 at 60 Hz mode so NVIDIA's dummy 640×480 EDID cannot make it unusable.
 - The power menu contains a machine-specific Windows boot target.
 - AGS brightness controls target `nvidia_wmi_ec_backlight` and rely on active-session systemd-logind authorization.
 - Application commands assume the exact programs configured in `variables.lua` and the launch preset.

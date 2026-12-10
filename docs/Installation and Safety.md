@@ -297,9 +297,9 @@ systemctl --user show-environment |
 
 ## Displays
 
-Hyprland applies one catch-all rule to every current or hot-plugged output: preferred mode, automatic placement, and scale 1. Output removal is handled by the compositor; no listener or external layout daemon is involved. Hyprpaper uses one empty-monitor fallback for every output, and floating-window size steps use the active monitor dimensions rather than a fixed resolution.
+Hyprland applies one catch-all rule to every current or hot-plugged output: preferred mode, automatic placement, and scale 1. The FA507XV profile adds one host-specific exception for `DP-9`, fixing the known Full HD desk display at 1920×1080 and 60 Hz. NVIDIA occasionally substitutes a dummy EDID that advertises only 640×480 when the DisplayPort link does not return the real monitor identity; the explicit safe mode keeps the desktop usable without changing other outputs. Output removal is handled by the compositor; no listener or external layout daemon is involved. Hyprpaper uses one empty-monitor fallback for every output, and floating-window size steps use the active monitor dimensions rather than a fixed resolution.
 
-Reload Hyprland for layout and geometry changes. Hyprpaper reads its configuration at startup, so restart it or log in again before testing a changed fallback. Then run `hyprctl monitors all`, connect and disconnect each external display, and confirm placement, wallpaper, and floating-window controls. Review the catch-all rule if hardware needs a different scale, transform, or fixed placement.
+Reload Hyprland for layout and geometry changes. Hyprpaper reads its configuration at startup, so restart it or log in again before testing a changed fallback. Then run `hyprctl monitors all`, connect and disconnect each external display, and confirm placement, wallpaper, and floating-window controls. If `DP-9` reports `Nvidia 0x0000` and only 640×480 remains available, reseat or power-cycle the display cable, dock, and monitor to restore the real EDID; the fixed 1080p rule is a bounded fallback rather than a repair for the physical handshake. Review the catch-all rule if hardware needs a different scale, transform, or fixed placement.
 
 ## AGS shell
 

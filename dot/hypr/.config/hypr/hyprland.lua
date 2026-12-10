@@ -10,6 +10,14 @@ hl.monitor({
     scale = "1",
 })
 
+-- Keep the known 1080p desk display usable when NVIDIA substitutes its 640x480 fallback EDID.
+hl.monitor({
+    output = "DP-9",
+    mode = "1920x1080@60",
+    position = "auto",
+    scale = "1",
+})
+
 require("variables")
 require("script.monitor")
 require("exec")

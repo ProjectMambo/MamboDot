@@ -598,6 +598,8 @@ wallpaper_config="$PROJECT_DIR/dot/hypr/.config/hypr/hyprpaper.conf"
 grep -Eq '^[[:space:]]*monitor[[:space:]]*=[[:space:]]*$' "$wallpaper_config"
 monitor_config="$PROJECT_DIR/dot/hypr/.config/hypr/hyprland.lua"
 grep -Fq 'output = ""' "$monitor_config"
+grep -Fq 'output = "DP-9"' "$monitor_config"
+grep -Fq 'mode = "1920x1080@60"' "$monitor_config"
 grep -Fq 'position = "auto"' "$monitor_config"
 
 grep -Eq '^auth[[:space:]]+sufficient[[:space:]]+pam_howdy\.so$' \

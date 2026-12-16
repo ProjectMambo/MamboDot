@@ -14,6 +14,7 @@ import {
   idleInhibited,
   toggleIdleInhibitor,
 } from "../lib/idle"
+import { networkIndicator } from "../lib/network"
 import { clearAttention, markAttention, workspaceClass } from "../lib/workspace"
 
 const hyprland = AstalHyprland.get_default()!
@@ -115,18 +116,24 @@ function Tray() {
 
 function Network() {
   const network = AstalNetwork.get_default()
-  const icon = createBinding(network, "wifi", "iconName")(
-    (name) => name ?? "network-wired-symbolic",
-  )
-  const tooltip = createBinding(network, "wifi", "ssid")((ssid) => ssid || "Network")
+  const primary = createBinding(network, "primary")
+  const wiredIcon = createBinding(network, "wired", "iconName")
+  const wifiIcon = createBinding(network, "wifi", "iconName")
+  const ssid = createBinding(network, "wifi", "ssid")
+  const indicator = createComputed(() => networkIndicator(
+    primary(),
+    wiredIcon(),
+    wifiIcon(),
+    ssid(),
+  ))
 
   return (
     <button
       class="status-button network"
-      tooltipText={tooltip}
+      tooltipText={indicator((value) => value.tooltip)}
       onClicked={() => launchScoped(["nm-connection-editor"])}
     >
-      <image iconName={icon} />
+      <image iconName={indicator((value) => value.icon)} />
     </button>
   )
 }

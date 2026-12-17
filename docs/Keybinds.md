@@ -10,6 +10,8 @@ order: 30
 
 The AGS keybind sheet renders the tables on this page. `dot/hypr/.config/hypr/keybinds.lua` remains authoritative for live behavior, so update this guide with every binding change.
 
+The tracked Vial backup is `hardware/keyboards/s.vil`, with layer 0 as the primary shortcut layer. Letter shortcuts below keep their former QWERTY physical positions while naming the key emitted by layer 0. Modifier names remain unchanged because the layout still emits the standard left Alt, Ctrl, GUI/Super, and Shift keycodes.
+
 ## Shell and environment controls
 
 | Keybinding | Description |
@@ -21,8 +23,8 @@ The AGS keybind sheet renders the tables on this page. `dot/hypr/.config/hypr/ke
 | `SUPER` `SHIFT` `Space`    | Select Japanese (`mozc`)      |
 | `SUPER` `Delete`           | Open AGS Power                |
 | `SUPER` `SHIFT` `Delete`   | Lock screen                   |
-| `SUPER` `SHIFT` `CTRL` `R` | Reload configs                |
-| `SUPER` `B`                | Toggle AGS bar                |
+| `SUPER` `SHIFT` `CTRL` `P` | Reload configs                |
+| `SUPER` `Z`                | Toggle AGS bar                |
 | `SUPER` `Slash (/)`        | Toggle keybind sheet          |
 | `SUPER` `Bracket Left ([)` | Toggle laptop controls        |
 | `SUPER` `Bracket Right (])` | Toggle desktop/day planner   |
@@ -40,16 +42,16 @@ The two launcher shortcuts run when `SUPER` is released. Holding `SUPER` for ano
 | `Mon Brightness Down`     | Brightness down               |
 | `SUPER` `Equal (=)`       | Volume up                     |
 | `SUPER` `Minus (-)`       | Volume down                   |
-| `SUPER` `M`               | Mute                          |
+| `SUPER` `H`               | Mute                          |
 | `SUPER` `Alt` `Equal (=)` | Brightness up                 |
 | `SUPER` `Alt` `Minus (-)` | Brightness down               |
 | `SUPER` `V`               | Open AGS Clipboard            |
-| `SUPER` `S`               | Screenshot region → clipboard |
-| `SUPER` `Alt` `S`         | Screenshot window → clipboard |
-| `SUPER` `SHIFT` `S`       | Screenshot region → edit      |
-| `SUPER` `SHIFT` `Alt` `S` | Screenshot window → edit      |
-| `SUPER` `CTRL` `S`        | Screenshot region → file      |
-| `SUPER` `CTRL` `Alt` `S`  | Screenshot window → file      |
+| `SUPER` `R`               | Screenshot region → clipboard |
+| `SUPER` `Alt` `R`         | Screenshot window → clipboard |
+| `SUPER` `SHIFT` `R`       | Screenshot region → edit      |
+| `SUPER` `SHIFT` `Alt` `R` | Screenshot window → edit      |
+| `SUPER` `CTRL` `R`        | Screenshot region → file      |
+| `SUPER` `CTRL` `Alt` `R`  | Screenshot window → file      |
 | `SUPER` `Comma (,)`       | Click-to-select cursor mode   |
 | `SUPER` `Period (.)`      | Grid cursor mode              |
 
@@ -74,9 +76,9 @@ The two launcher shortcuts run when `SUPER` is released. Holding `SUPER` for ano
 |---|---|
 |`SUPER` `Q`|Open terminal|
 |`SUPER` `W`|Open browser|
-|`SUPER` `E`|Open file manager|
-|`SUPER` `R`|Open text editor|
-|`SUPER` `T`|Open calculator|
+|`SUPER` `F`|Open file manager|
+|`SUPER` `P`|Open text editor|
+|`SUPER` `B`|Open calculator|
 |`SUPER` `Alt` `KP_Insert`|Launch default preset|
 
 ## Window management
@@ -87,19 +89,19 @@ The two launcher shortcuts run when `SUPER` is released. Holding `SUPER` for ano
 |---|---|
 | `SUPER` `Left Mouse Drag`  | Move window        |
 | `SUPER` `Right Mouse Drag` | Resize window      |
-| `SUPER` `C`                | Close window       |
-| `SUPER` `SHIFT` `C`        | Force close window |
-| `SUPER` `O`                | Toggle floating    |
-| `SUPER` `D`                | Toggle maximize    |
-| `SUPER` `F`                | Toggle IME-safe fullscreen |
-| `SUPER` `P`                | Pin window         |
+| `SUPER` `D`                | Close window       |
+| `SUPER` `SHIFT` `D`        | Force close window |
+| `SUPER` `Y`                | Toggle floating    |
+| `SUPER` `S`                | Toggle maximize    |
+| `SUPER` `T`                | Toggle IME-safe fullscreen |
+| `SUPER` `O`                | Pin window         |
 | `SUPER` `Middle Mouse`     | Toggle floating    |
 | `SUPER` `Alt` `Middle Mouse` | Pin window       |
 | `SUPER` `SHIFT` `Middle Mouse` | Float, pin, and size for video |
 | `SUPER` `Mouse Wheel Up/Down` | Move a floating window clockwise/anticlockwise between corners |
 | `SUPER` `SHIFT` `Mouse Wheel Up/Down` | Shrink/enlarge a floating window |
 
-`SUPER D` toggles ordinary maximization. `SUPER F` asks the client for fullscreen UI while keeping Hyprland in its maximized state, because true compositor fullscreen can hide Fcitx Wayland candidate popups. Both modes drop workspace gaps, borders, and the AGS bar, but `SUPER F` also gives applications their fullscreen interface while keeping Pinyin and Mozc candidates visible.
+`SUPER S` toggles ordinary maximization. `SUPER T` asks the client for fullscreen UI while keeping Hyprland in its maximized state, because true compositor fullscreen can hide Fcitx Wayland candidate popups. Both modes drop workspace gaps, borders, and the AGS bar, but `SUPER T` also gives applications their fullscreen interface while keeping Pinyin and Mozc candidates visible.
 
 Obsidian's primary `notes` vault window opens in IME-safe fullscreen: Hyprland maximizes it internally, reports fullscreen to Obsidian, and suppresses later client fullscreen requests. Separate native modal windows are centered and floated above it with fullscreen requests suppressed. Settings and Community Plugins are views inside the primary Obsidian surface rather than separate compositor windows, so Hyprland cannot float them independently. AGS unmaps its bar on that workspace, while Pinyin and Mozc candidates and genuine floating windows remain visible above it.
 
@@ -107,8 +109,8 @@ Obsidian's primary `notes` vault window opens in IME-safe fullscreen: Hyprland m
 
 | Keybinding | Description |
 |---|---|
-| `SUPER` `H` / `L` / `K` / `J`         | Focus left / right / up / down       |
-| `SUPER` `SHIFT` `H` / `L` / `K` / `J` | Move window left / right / up / down |
+| `SUPER` `M` / `I` / `E` / `N`         | Focus left / right / up / down       |
+| `SUPER` `SHIFT` `M` / `I` / `E` / `N` | Move window left / right / up / down |
 | `SUPER` `SHIFT` `Minus (-)`           | Decrease split ratio                 |
 | `SUPER` `SHIFT` `Equal (=)`           | Increase split ratio                 |
 
@@ -119,7 +121,7 @@ Obsidian's primary `notes` vault window opens in IME-safe fullscreen: Hyprland m
 | `SUPER` `Alt` `Backslash (\)`       | Toggle window group                         |
 | `SUPER` `Alt` `Bracket Left ([)`    | Previous tab in group                       |
 | `SUPER` `Alt` `Bracket Right (])`   | Next tab in group                           |
-| `SUPER` `Alt` `H` / `L` / `K` / `J` | Move window into group (left/right/up/down) |
+| `SUPER` `Alt` `M` / `I` / `E` / `N` | Move window into group (left/right/up/down) |
 | `SUPER` `Alt` `Backspace`           | Toggle group lock                           |
 
 ## Workspace controls

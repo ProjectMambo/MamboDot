@@ -502,6 +502,13 @@ session_keys="$PROJECT_DIR/dot/hypr/.config/hypr/keybinds.lua"
 session_refresh="$PROJECT_DIR/dot/hypr/.config/hypr/script/refresh.lua"
 session_vars="$PROJECT_DIR/dot/hypr/.config/hypr/variables.lua"
 shell_rc="$PROJECT_DIR/dot/zsh/.config/zsh/.zshrc"
+keyboard_layout="$PROJECT_DIR/hardware/keyboards/s.vil"
+
+jq -e '
+    .layout[0][1][3] == "KC_F" and
+    .layout[0][4][3:6] == ["KC_LALT", "KC_LCTRL", "KC_LGUI"] and
+    .layout[0][9][3:6] == ["MO(2)", "KC_LSHIFT", "KC_SPACE"]
+' "$keyboard_layout" >/dev/null
 
 grep -Fq 'hl.on("monitor.added"' \
     "$PROJECT_DIR/dot/hypr/.config/hypr/script/monitor.lua"
@@ -586,6 +593,8 @@ grep -Fq 'hl.dsp.group.lock({ action = "toggle" })' "$session_keys"
 grep -Fq 'hl.dsp.window.fullscreen_state({' "$session_keys"
 grep -Fq 'internal = 1, client = 2, action = "toggle"' "$session_keys"
 grep -Fq 'key = { "super_l" }, dsp = hl.dsp.exec_cmd("ags request launcher apps"), rules = { release = true }' "$session_keys"
+grep -Fq 'key = { "Z" }, dsp = hl.dsp.exec_cmd("ags request bar toggle")' "$session_keys"
+grep -Fq 'local directions = { M = "l", I = "r", E = "u", N = "d" }' "$session_keys"
 [[ "$(grep -Fc 'hyprland.focusedWorkspace?.id' "$ags_config/widgets/Bar.tsx")" -eq 2 ]]
 
 if grep -Eq 'systemctl --user import-environment|hyprland-session.target' "$session_exec" ||

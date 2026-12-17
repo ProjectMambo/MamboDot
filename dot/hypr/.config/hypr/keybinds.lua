@@ -21,11 +21,11 @@ keybind:bind({ mod = { mod } })
     :temp({ mod = { a }, key = { "space" }, dsp = hl.dsp.exec_cmd("fcitx5-remote -s pinyin") })                        -- Language: Mandarin
     :temp({ mod = { s }, key = { "space" }, dsp = hl.dsp.exec_cmd("fcitx5-remote -s mozc") })                          -- Language: Japanese
     :bind({ mod = { mod } })
-    :temp({ key = { "B" }, dsp = hl.dsp.exec_cmd("ags request bar toggle") })                           -- Toggle Bar
+    :temp({ key = { "Z" }, dsp = hl.dsp.exec_cmd("ags request bar toggle") })                           -- Toggle Bar
     :temp({ key = { "bracketleft" }, dsp = hl.dsp.exec_cmd("ags toggle sidebar-left") })                -- Laptop Controls
     :temp({ key = { "bracketright" }, dsp = hl.dsp.exec_cmd("ags toggle sidebar-right") })              -- Desktop Controls
     :temp({ key = { "slash" }, dsp = hl.dsp.exec_cmd("ags toggle keybinds") })                           -- Keybind Cheatsheet
-    :append({ mod = { c, s }, key = { "R" }, dsp = ref.refresh() })                                  -- Refresh Configs
+    :append({ mod = { c, s }, key = { "P" }, dsp = ref.refresh() })                                  -- Refresh Configs
     :bind({ mod = { mod }, key = { "delete" }, dsp = hl.dsp.exec_cmd("ags request launcher power") }) -- Power Menu
     :append({ mod = { s }, dsp = hl.dsp.exec_cmd("hyprlock") })                                      -- Lock
 
@@ -48,7 +48,7 @@ keybind:bind()
     :temp({ key = { "XF86MonBrightnessDown" }, dsp = hl.dsp.exec_cmd("lightctl down") })                                -- Brightness Down
     :append({ mod = { mod }, rules = { repeating = false } })
     :temp({ key = { "V" }, dsp = hl.dsp.exec_cmd("ags request launcher clipboard") })                                  -- Clipboard History
-    :temp({ key = { "M" }, dsp = hl.dsp.exec_cmd("volumectl toggle-mute") })                                            -- Volumne Mute
+    :temp({ key = { "H" }, dsp = hl.dsp.exec_cmd("volumectl toggle-mute") })                                            -- Volumne Mute
     :temp({ key = { "equal" }, dsp = hl.dsp.exec_cmd("volumectl -u up"), rules = { repeating = true } })                -- Volumne Up
     :temp({ key = { "minus" }, dsp = hl.dsp.exec_cmd("volumectl -u down") })                                            -- Volumne Down
     :append({ mod = { a } })
@@ -70,11 +70,11 @@ keybind:bind({ mod = { mod } })
     :temp({ key = { "down" }, dsp = player.run("playerctld unshift") })                                  -- Previous Player
 
 -- Screen Snap
-keybind:bind({ mod = { mod }, key = { "S" }, dsp = hl.dsp.exec_cmd("env HQF_ACTION=temp quickshell -c HyprQuickFrame -n") }) -- Clipboard (Region)
+keybind:bind({ mod = { mod }, key = { "R" }, dsp = hl.dsp.exec_cmd("env HQF_ACTION=temp quickshell -c HyprQuickFrame -n") }) -- Clipboard (Region)
     :temp({ mod = { a }, dsp = hl.dsp.exec_cmd("env HQF_MODE=window HQF_ACTION=temp quickshell -c HyprQuickFrame -n") })     -- Clipboard (Window)
     :temp({ mod = { s }, dsp = hl.dsp.exec_cmd("env HQF_ACTION=edit quickshell -c HyprQuickFrame -n") })                     -- Edit (Region)
     :combine({ dsp = hl.dsp.exec_cmd("env HQF_MODE=window HQF_ACTION=edit quickshell -c HyprQuickFrame -n") })               -- Edit (Window)
-    :bind({ mod = { mod, c }, key = { "S" }, dsp = hl.dsp.exec_cmd("quickshell -c HyprQuickFrame -n") })                     -- File (Region)
+    :bind({ mod = { mod, c }, key = { "R" }, dsp = hl.dsp.exec_cmd("quickshell -c HyprQuickFrame -n") })                     -- File (Region)
     :append({ mod = { a }, dsp = hl.dsp.exec_cmd("env HQF_MODE=window quickshell -c HyprQuickFrame -n") })                   -- File (Window)
 
 -- Cursor
@@ -90,24 +90,24 @@ keybind:bind({ mod = { mod } })
 keybind:bind({ mod = { mod } })
     :temp({ key = { "Q" }, dsp = hl.dsp.exec_cmd(vars.apps.terminal) })                  -- Kitty
     :temp({ key = { "W" }, dsp = hl.dsp.exec_cmd(vars.apps.browser) })                   -- Zen
-    :temp({ key = { "E" }, dsp = hl.dsp.exec_cmd(vars.apps.fileManager) })               -- Dolphin
-    :temp({ key = { "R" }, dsp = hl.dsp.exec_cmd(vars.apps.notepad) })                   -- Featherpad
-    :temp({ key = { "T" }, dsp = hl.dsp.exec_cmd(vars.apps.calculator) })                -- Qalculate-QT
+    :temp({ key = { "F" }, dsp = hl.dsp.exec_cmd(vars.apps.fileManager) })               -- Dolphin
+    :temp({ key = { "P" }, dsp = hl.dsp.exec_cmd(vars.apps.notepad) })                   -- Featherpad
+    :temp({ key = { "B" }, dsp = hl.dsp.exec_cmd(vars.apps.calculator) })                -- Qalculate-QT
     :append({ mod = { a }, key = { "KP_Insert" }, dsp = preset.launch(preset.default) }) -- Preset
 
 -- --- WINDOW ---
-local directions = { H = "l", L = "r", K = "u", J = "d" }
+local directions = { M = "l", I = "r", E = "u", N = "d" }
 keybind:bind({ mod = { mod } })
 -- Float to Corner
-    :temp({ key = { "D" }, dsp = hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }) })  -- Maximized
-    :temp({ key = { "F" }, dsp = hl.dsp.window.fullscreen_state({
+    :temp({ key = { "S" }, dsp = hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }) })  -- Maximized
+    :temp({ key = { "T" }, dsp = hl.dsp.window.fullscreen_state({
         internal = 1, client = 2, action = "toggle"
     }) }) -- IME-safe fullscreen
     :temp({ key = { "mouse:272" }, dsp = hl.dsp.window.drag(), rules = { mouse = true } })               -- Drag
     :temp({ key = { "mouse:273" }, dsp = hl.dsp.window.resize() })                                       -- Resize
-    :temp({ key = { "C" }, dsp = hl.dsp.window.close(), rules = { mouse = false } })                     -- Close
+    :temp({ key = { "D" }, dsp = hl.dsp.window.close(), rules = { mouse = false } })                     -- Close
     :append({ mod = { s } })
-    :temp({ key = { "C" }, dsp = hl.dsp.window.kill() })                                                 -- Force Close
+    :temp({ key = { "D" }, dsp = hl.dsp.window.kill() })                                                 -- Force Close
     :temp({ key = { "equal" }, dsp = hl.dsp.layout("splitratio 0.1") })                                  -- Split Ratio Up
     :temp({ key = { "minus" }, dsp = hl.dsp.layout("splitratio -0.1") })                                 -- Split Ratio Down
 for key, val in pairs(directions) do
@@ -117,8 +117,8 @@ end
 
 -- Float
 keybind:bind({ mod = { mod } })
-    :temp({ key = { "O" }, dsp = flt.float() })                    -- Toggle Float
-    :temp({ key = { "P" }, dsp = flt.pin() })                      -- Pin
+    :temp({ key = { "Y" }, dsp = flt.float() })                    -- Toggle Float
+    :temp({ key = { "O" }, dsp = flt.pin() })                      -- Pin
     :temp({ key = { "mouse:274" }, dsp = flt.float() })            -- Toggle Float
     :temp({ mod = { a }, key = { "mouse:274" }, dsp = flt.pin() }) -- Pin
     :temp({ key = { "mouse_up" }, dsp = flt.clockwise() })         -- Next corner in Clockwise direction

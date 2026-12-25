@@ -7,5 +7,6 @@ Conflicts=sleep.target shutdown.target
 [Service]
 Type=oneshot
 ExecStart=/usr/local/bin/mambodot-backup
+SuccessExitStatus=130
 TimeoutStartSec=infinity
 TimeoutStopSec=2min

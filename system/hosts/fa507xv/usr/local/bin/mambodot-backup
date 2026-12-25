@@ -63,7 +63,7 @@ on_ac_power() {
 check_configuration() {
     local command
 
-    for command in gdbus findmnt jq notify-send readlink runuser sync systemctl timeshift; do
+    for command in gdbus findmnt jq notify-send readlink runuser sync systemctl timeshift umount; do
         [[ -x "/usr/bin/$command" ]] || {
             printf 'Missing required command: /usr/bin/%s\n' "$command" >&2
             return 1
@@ -119,6 +119,24 @@ abort_pika() {
     return 1
 }
 
+cleanup_timeshift_mount() {
+    local expected_device mounted_source
+    local timeshift_mount="/run/timeshift/$timeshift_pid/backup"
+
+    [[ -n "$timeshift_pid" ]] || return 0
+    mounted_source="$(/usr/bin/findmnt -rn --real -M "$timeshift_mount" -o SOURCE)" || return 0
+    mounted_source="$(/usr/bin/readlink -f "$mounted_source")" || return 1
+    expected_device="$(/usr/bin/readlink -f "/dev/disk/by-uuid/$BACKUP_UUID")" || return 1
+    [[ "$mounted_source" == "$expected_device" ]] || {
+        printf 'Refusing to unmount unexpected Timeshift device at %s.\n' \
+            "$timeshift_mount" >&2
+        return 1
+    }
+
+    /usr/bin/sync -f "$timeshift_mount" || return 1
+    /usr/bin/umount -- "$timeshift_mount"
+}
+
 cleanup() {
     local exit_status=$?
     local unmount_failed=0
@@ -128,6 +146,10 @@ cleanup() {
     if [[ -n "$timeshift_pid" ]] && /usr/bin/kill -0 "$timeshift_pid" 2>/dev/null; then
         /usr/bin/kill -INT "$timeshift_pid" 2>/dev/null || true
         wait "$timeshift_pid" 2>/dev/null || true
+    fi
+    if ! cleanup_timeshift_mount; then
+        unmount_failed=1
+        exit_status=1
     fi
 
     if ((pika_started)) && ! abort_pika; then
@@ -262,7 +284,6 @@ run_backup() {
     /usr/bin/timeshift --create --tags D --scripted --quiet &
     timeshift_pid=$!
     if ! wait "$timeshift_pid"; then
-        timeshift_pid=""
         final_message="Timeshift failed; Pika was not started."
         return 1
     fi

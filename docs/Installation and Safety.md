@@ -270,7 +270,7 @@ systemctl status mambodot-backup.timer
 systemctl list-timers mambodot-backup.timer
 ```
 
-Start a full run deliberately with `sudo systemctl start mambodot-backup.service` and follow it with `journalctl -fu mambodot-backup.service`. Stop it with `sudo systemctl stop mambodot-backup.service`; Pika receives `SIGINT`, Borg preserves an incomplete resumable archive, and the cleanup waits before syncing and unmounting. Sleep and shutdown targets conflict with the active service and invoke the same cleanup. The script never creates a missing repository and never force- or lazy-unmounts a busy filesystem. If stopping Pika or unmounting fails, it leaves Backup mounted and sends a critical do-not-unplug notification.
+Start a full run deliberately with `sudo systemctl start mambodot-backup.service` and follow it with `journalctl -fu mambodot-backup.service`. Stop it with `sudo systemctl stop mambodot-backup.service`; Pika receives `SIGINT`, Borg preserves an incomplete resumable archive, and the cleanup waits before syncing and unmounting. An interrupted Timeshift run may retain its private `/run/timeshift/<pid>/backup` mount, so cleanup resolves that mount to the fixed Backup UUID before syncing and normally unmounting it. Sleep and shutdown targets conflict with the active service and invoke the same cleanup; systemd treats status 130 as successful only when the remaining cleanup also succeeds. The script never creates a missing repository and never force- or lazy-unmounts a busy filesystem. If stopping Pika or either unmount fails, it leaves the affected mount in place and sends a critical do-not-unplug notification.
 
 ## Session environment
 

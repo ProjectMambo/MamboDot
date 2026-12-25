@@ -712,6 +712,7 @@ grep -Fq 'readonly BACKUP_UUID="dc7ae905-f48c-4945-a1d2-2d03acc0638b"' \
     "$backup_script"
 grep -Fq "readlink -f \"/dev/disk/by-uuid/\$BACKUP_UUID\"" "$backup_script"
 [[ "$(grep -Fc 'findmnt -rn --real -M "$BACKUP_MOUNT"' "$backup_script")" -eq 2 ]]
+grep -Fq 'findmnt -rn --real -M "$timeshift_mount" -o SOURCE' "$backup_script"
 automount_stop_line="$(grep -n 'systemctl stop "$BACKUP_AUTOMOUNT_UNIT"' "$backup_script" | cut -d: -f1)"
 mount_stop_line="$(grep -n 'systemctl stop "$BACKUP_MOUNT_UNIT"' "$backup_script" | cut -d: -f1)"
 ((automount_stop_line < mount_stop_line))
@@ -719,7 +720,9 @@ grep -Fq 'org.gnome.World.PikaBackup1.StartBackup' "$backup_script"
 grep -Fq '/usr/bin/timeshift --create --tags D --scripted --quiet' "$backup_script"
 grep -Fq "printf 'MamboDot backup: %s\\n'" "$backup_script"
 grep -Fq 'trap cleanup EXIT' "$backup_script"
+grep -Fq '/usr/bin/umount -- "$timeshift_mount"' "$backup_script"
 grep -Fq 'Conflicts=sleep.target shutdown.target' "$backup_service"
+grep -Fq 'SuccessExitStatus=130' "$backup_service"
 grep -Fq 'ExecStart=/usr/bin/systemctl --no-block start mambodot-backup.service' "$backup_trigger"
 grep -Fq 'OnCalendar=*-*-* 18:00:00' "$backup_timer"
 grep -Fq 'Persistent=false' "$backup_timer"

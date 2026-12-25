@@ -144,7 +144,7 @@ The adapter script emits the dark UI roles and 12 deterministic numbered accents
 
 ## Apply host-specific system policy
 
-Files below `system/hosts/` are root-owned machine policy, not Stow packages. Inspect and apply them individually. The FA507XV profile records SDDM autologin, Fcitx environment variables, stable storage mounts, the backup script and timer, Timeshift policy, the Hyprlock PAM addition, NetworkManager's Wi-Fi power policy, and the Bitwarden/Howdy system-authentication path:
+Files below `system/hosts/` are root-owned machine policy, not Stow packages. Inspect and apply them individually. The FA507XV profile records SDDM autologin, Fcitx environment variables, stable storage mounts, the backup script, trigger, and timer, Timeshift policy, the Hyprlock PAM addition, NetworkManager's Wi-Fi power policy, and the Bitwarden/Howdy system-authentication path:
 
 ```bash
 diff -u /etc/sddm.conf system/hosts/fa507xv/etc/sddm.conf
@@ -156,6 +156,8 @@ diff -u \
         system/hosts/fa507xv/etc/timeshift/timeshift.json)
 diff -u /etc/systemd/system/mambodot-backup.service \
     system/hosts/fa507xv/etc/systemd/system/mambodot-backup.service
+diff -u /etc/systemd/system/mambodot-backup-trigger.service \
+    system/hosts/fa507xv/etc/systemd/system/mambodot-backup-trigger.service
 diff -u /etc/systemd/system/mambodot-backup.timer \
     system/hosts/fa507xv/etc/systemd/system/mambodot-backup.timer
 diff -u /usr/local/bin/mambodot-backup \
@@ -185,6 +187,9 @@ sudo install --backup=numbered -D -m 0644 \
 sudo install --backup=numbered -D -m 0644 \
     system/hosts/fa507xv/etc/systemd/system/mambodot-backup.service \
     /etc/systemd/system/mambodot-backup.service
+sudo install --backup=numbered -D -m 0644 \
+    system/hosts/fa507xv/etc/systemd/system/mambodot-backup-trigger.service \
+    /etc/systemd/system/mambodot-backup-trigger.service
 sudo install --backup=numbered -D -m 0644 \
     system/hosts/fa507xv/etc/systemd/system/mambodot-backup.timer \
     /etc/systemd/system/mambodot-backup.timer
@@ -251,7 +256,7 @@ Use `findmnt /mnt/Backup /mnt/Vault` and `lsblk -f` to confirm the UUID-to-path 
 
 ## Daily backup lifecycle
 
-`mambodot-backup.timer` owns the complete daily lifecycle at 18:00: check AC power and the exact 5 TB Backup UUID, mount `/mnt/Backup`, run Timeshift and Pika sequentially, stop the automount layer, sync, and perform a normal unmount. The timer is intentionally not persistent: if the laptop is off at 18:00, that day is skipped instead of replaying the job during boot before the initial Hyprlock password has unlocked GNOME Keyring. Identity checks select the real Backup filesystem instead of the overlaid systemd automount record, and stopping `mnt-Backup.automount` before the mount unit prevents that layer from keeping the HDD busy during cleanup. Vault is outside the script and is never mounted, backed up, or unmounted by this service.
+`mambodot-backup.timer` owns the complete daily lifecycle at 18:00: its static trigger queues the real backup service asynchronously, which checks AC power and the exact 5 TB Backup UUID, mounts `/mnt/Backup`, runs Timeshift and Pika sequentially, stops the automount layer, syncs, and performs a normal unmount. The indirection keeps the calendar timer armed when a simultaneous sleep or hibernate transaction rejects the conflicting backup start; the next day's trigger still runs. The timer is intentionally not persistent: if the laptop is off at 18:00, that day is skipped instead of replaying the job during boot before the initial Hyprlock password has unlocked GNOME Keyring. Identity checks select the real Backup filesystem instead of the overlaid systemd automount record, and stopping `mnt-Backup.automount` before the mount unit prevents that layer from keeping the HDD busy during cleanup. Vault is outside the script and is never mounted, backed up, or unmounted by this service.
 
 Timeshift is the system-recovery layer. Its tracked rsync policy writes to Backup, excludes `/home/kohkohnut-juice/**` and `/root/**`, disables every native schedule, and keeps three daily snapshots. The system timer explicitly creates one `D`-tagged snapshot per run, avoiding a second scheduler and an immediate post-mount UUID metadata race by comparing the mounted block device with the stable UUID symlink. Pika is the encrypted personal-data layer at `/mnt/Backup/pikaBackup`; its application-owned JSON and encryption secret stay outside Git. Disable Pika's internal schedule, enable pruning, and keep 14 daily, 4 weekly, 12 monthly, and 10 yearly archives. The system timer then starts Pika through its D-Bus API and waits for the matching history entry before unmounting. Final success, postponement, interruption, and failure reasons are retained in `journalctl -u mambodot-backup.service` even when the desktop notification is missed.
 
@@ -354,6 +359,7 @@ diff -u \
         system/hosts/fa507xv/etc/timeshift/timeshift.json) \
     <(jq 'del(.snapshot_size, .snapshot_count)' /etc/timeshift/timeshift.json)
 diff -u system/hosts/fa507xv/etc/systemd/system/mambodot-backup.service /etc/systemd/system/mambodot-backup.service
+diff -u system/hosts/fa507xv/etc/systemd/system/mambodot-backup-trigger.service /etc/systemd/system/mambodot-backup-trigger.service
 diff -u system/hosts/fa507xv/etc/systemd/system/mambodot-backup.timer /etc/systemd/system/mambodot-backup.timer
 diff -u system/hosts/fa507xv/usr/local/bin/mambodot-backup /usr/local/bin/mambodot-backup
 /usr/local/bin/mambodot-backup --check

@@ -1,0 +1,6 @@
+[Unit]
+Description=Queue the MamboDot daily backup
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl --no-block start mambodot-backup.service

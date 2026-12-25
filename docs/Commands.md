@@ -131,7 +131,7 @@ Top-right notification popups support sender actions and dismissal. Do-not-distu
 
 ## Daily backups
 
-The enabled system timer starts one coordinated backup at 18:00 each day:
+The enabled system timer queues one coordinated backup at 18:00 each day through `mambodot-backup-trigger.service`:
 
 ```bash
 systemctl status mambodot-backup.timer
@@ -140,7 +140,7 @@ systemctl list-timers mambodot-backup.timer
 journalctl -u mambodot-backup.service
 ```
 
-The read-only `--check` verifies the fixed Backup UUID, Pika repository path and lifecycle settings, Timeshift policy, required commands, user session bus, and idle Pika state. The timer runs only on AC power. It is intentionally not persistent: a powered-off 18:00 trigger is skipped rather than replayed during boot before Hyprlock has unlocked GNOME Keyring. It mounts `/mnt/Backup`, selects the real filesystem rather than the overlaid systemd automount, resolves that block device against UUID `dc7ae905-f48c-4945-a1d2-2d03acc0638b`, explicitly creates one daily-tagged Timeshift system snapshot, then starts Pika through its supported D-Bus API and waits for Pika's persisted outcome. Timeshift excludes `/home` and `/root`, disables its native schedules, and keeps three daily system snapshots; encrypted Pika archives own the home-data backup and prune with the configured 14 daily, 4 weekly, 12 monthly, and 10 yearly retention. Pika's internal schedule also stays disabled so only this system service owns the disk lifecycle. Every final reason is written to the service journal as well as announced through desktop notifications.
+The read-only `--check` verifies the fixed Backup UUID, Pika repository path and lifecycle settings, Timeshift policy, required commands, user session bus, and idle Pika state. The timer's static trigger asks systemd to start the real backup asynchronously; if sleep or hibernate is already being queued, that start may be skipped without leaving the calendar timer failed. The backup itself runs only on AC power. The timer is intentionally not persistent: a powered-off 18:00 trigger is skipped rather than replayed during boot before Hyprlock has unlocked GNOME Keyring. It mounts `/mnt/Backup`, selects the real filesystem rather than the overlaid systemd automount, resolves that block device against UUID `dc7ae905-f48c-4945-a1d2-2d03acc0638b`, explicitly creates one daily-tagged Timeshift system snapshot, then starts Pika through its supported D-Bus API and waits for Pika's persisted outcome. Timeshift excludes `/home` and `/root`, disables its native schedules, and keeps three daily system snapshots; encrypted Pika archives own the home-data backup and prune with the configured 14 daily, 4 weekly, 12 monthly, and 10 yearly retention. Pika's internal schedule also stays disabled so only this system service owns the disk lifecycle. Every final reason is written to the service journal as well as announced through desktop notifications.
 
 After both tools finish, the service stops the automount layer, syncs the real filesystem, and performs a normal non-force unmount so desktop discovery cannot immediately wake the HDD again. Start and final state are announced through desktop notifications. A missing drive, wrong UUID, missing repository, failed snapshot, failed Pika outcome, or busy unmount is reported and never causes repository creation, a forced unmount, or a write to Vault.
 

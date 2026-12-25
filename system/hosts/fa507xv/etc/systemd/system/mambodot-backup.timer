@@ -5,7 +5,7 @@ Description=Run the MamboDot daily backup
 OnCalendar=*-*-* 18:00:00
 Persistent=false
 AccuracySec=1min
-Unit=mambodot-backup.service
+Unit=mambodot-backup-trigger.service
 
 [Install]
 WantedBy=timers.target

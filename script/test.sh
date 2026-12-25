@@ -703,6 +703,7 @@ fi
 
 backup_script="$PROJECT_DIR/system/hosts/fa507xv/usr/local/bin/mambodot-backup"
 backup_service="$PROJECT_DIR/system/hosts/fa507xv/etc/systemd/system/mambodot-backup.service"
+backup_trigger="$PROJECT_DIR/system/hosts/fa507xv/etc/systemd/system/mambodot-backup-trigger.service"
 backup_timer="$PROJECT_DIR/system/hosts/fa507xv/etc/systemd/system/mambodot-backup.timer"
 timeshift_config="$PROJECT_DIR/system/hosts/fa507xv/etc/timeshift/timeshift.json"
 shellcheck "$backup_script"
@@ -719,8 +720,10 @@ grep -Fq '/usr/bin/timeshift --create --tags D --scripted --quiet' "$backup_scri
 grep -Fq "printf 'MamboDot backup: %s\\n'" "$backup_script"
 grep -Fq 'trap cleanup EXIT' "$backup_script"
 grep -Fq 'Conflicts=sleep.target shutdown.target' "$backup_service"
+grep -Fq 'ExecStart=/usr/bin/systemctl --no-block start mambodot-backup.service' "$backup_trigger"
 grep -Fq 'OnCalendar=*-*-* 18:00:00' "$backup_timer"
 grep -Fq 'Persistent=false' "$backup_timer"
+grep -Fq 'Unit=mambodot-backup-trigger.service' "$backup_timer"
 if grep -Eq 'umount[^[:cntrl:]]+(-f|-l|--force|--lazy)' "$backup_script"; then
     echo 'backup cleanup must not force or lazy-unmount the repository' >&2
     exit 1

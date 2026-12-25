@@ -1,0 +1,413 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+readonly CAMERA_UUID="3361-6364"
+readonly CAMERA_MOUNT="/mnt/Insta360Card"
+readonly CAMERA_MEDIA_ROOT="$CAMERA_MOUNT/DCIM"
+readonly CAMERA_MOUNT_UNIT="mnt-Insta360Card.mount"
+readonly CAMERA_AUTOMOUNT_UNIT="mnt-Insta360Card.automount"
+readonly VAULT_UUID="1EB3-3D40"
+readonly VAULT_MOUNT="/mnt/Vault"
+readonly VAULT_MOUNT_UNIT="mnt-Vault.mount"
+readonly VAULT_AUTOMOUNT_UNIT="mnt-Vault.automount"
+readonly DESTINATION_DIR="$VAULT_MOUNT/Insta360"
+readonly LEGACY_DESTINATION_DIR="$VAULT_MOUNT/Recordings"
+readonly IMPORT_USER="kohkohnut-juice"
+readonly IMPORT_UID="1000"
+readonly USER_RUNTIME="/run/user/$IMPORT_UID"
+
+camera_mounted=0
+vault_mounted=0
+interrupted=0
+dry_run=0
+final_state="failed"
+final_message="The Insta360 import stopped before completion."
+
+declare -a source_files=()
+declare -a destination_files=()
+declare -a cleanup_files=()
+declare -A cleanup_seen=()
+
+usage() {
+    printf '%s\n' \
+        'Usage: mambodot-insta360-import [--dry-run]' \
+        '' \
+        'Import original Insta360 videos and photos into /mnt/Vault/Insta360,' \
+        'remove only size-verified camera media, then unmount both drives.'
+}
+
+notify_user() {
+    local urgency="$1"
+    local title="$2"
+    local body="$3"
+
+    [[ -S "$USER_RUNTIME/bus" ]] || return 0
+    /usr/bin/runuser -u "$IMPORT_USER" -- /usr/bin/env \
+        XDG_RUNTIME_DIR="$USER_RUNTIME" \
+        DBUS_SESSION_BUS_ADDRESS="unix:path=$USER_RUNTIME/bus" \
+        /usr/bin/notify-send --app-name="MamboDot Insta360" \
+        --urgency="$urgency" "$title" "$body" || true
+}
+
+die() {
+    final_message="$1"
+    printf '%s\n' "$final_message" >&2
+    exit 1
+}
+
+destination_name() {
+    local filename="$1"
+    local kind year month day hour minute second tail extension epoch timestamp
+
+    if [[ "$filename" =~ ^temp_video_([0-9]{13})\.([Mm][Pp]4)$ ]]; then
+        epoch="${BASH_REMATCH[1]}"
+        timestamp="$(TZ=Asia/Singapore /usr/bin/date --date="@${epoch:0:10}" \
+            '+%Y-%m-%d_%H-%M-%S')" || return 1
+        printf '%s_insta360_export_%s.mp4\n' "$timestamp" "$epoch"
+        return 0
+    fi
+
+    if [[ ! "$filename" =~ ^(VID|IMG|LRV)_([0-9]{4})([0-9]{2})([0-9]{2})_([0-9]{2})([0-9]{2})([0-9]{2})_([A-Za-z0-9_-]+)\.([A-Za-z0-9]+)$ ]]; then
+        return 1
+    fi
+
+    kind="${BASH_REMATCH[1],,}"
+    year="${BASH_REMATCH[2]}"
+    month="${BASH_REMATCH[3]}"
+    day="${BASH_REMATCH[4]}"
+    hour="${BASH_REMATCH[5]}"
+    minute="${BASH_REMATCH[6]}"
+    second="${BASH_REMATCH[7]}"
+    tail="${BASH_REMATCH[8],,}"
+    extension="${BASH_REMATCH[9],,}"
+
+    printf '%s-%s-%s_%s-%s-%s_insta360_%s_%s.%s\n' \
+        "$year" "$month" "$day" "$hour" "$minute" "$second" \
+        "$kind" "$tail" "$extension"
+}
+
+source_has_original() {
+    local proxy="$1"
+    local filename="${proxy##*/}"
+    local stem="${filename#LRV_}"
+    local directory="${proxy%/*}"
+
+    stem="${stem%.*}"
+    [[ -n "$(/usr/bin/find "$directory" -maxdepth 1 -type f \
+        -iname "VID_${stem}.mp4" -print -quit)" ]]
+}
+
+queue_cleanup() {
+    local path="$1"
+
+    [[ -n "${cleanup_seen[$path]+yes}" ]] && return 0
+    cleanup_seen["$path"]=1
+    cleanup_files+=("$path")
+}
+
+validate_mount() {
+    local uuid="$1"
+    local mountpoint="$2"
+    local expected_device mounted_source
+
+    mounted_source="$(/usr/bin/findmnt -rn --real -M "$mountpoint" -o SOURCE)" || return 1
+    mounted_source="$(/usr/bin/readlink -f "$mounted_source")" || return 1
+    expected_device="$(/usr/bin/readlink -f "/dev/disk/by-uuid/$uuid")" || return 1
+    [[ -n "$mounted_source" && "$mounted_source" == "$expected_device" ]]
+}
+
+unmount_drive() {
+    local automount_unit="$1"
+    local mount_unit="$2"
+    local mountpoint="$3"
+
+    /usr/bin/systemctl stop "$automount_unit" || return 1
+    if /usr/bin/findmnt -rn --real -M "$mountpoint" >/dev/null; then
+        /usr/bin/sync -f "$mountpoint" || return 1
+        /usr/bin/systemctl stop "$mount_unit" || return 1
+    fi
+}
+
+cleanup() {
+    local exit_status=$?
+    local unmount_failed=0
+
+    trap - EXIT INT TERM HUP
+
+    if ((camera_mounted)) && ! unmount_drive \
+        "$CAMERA_AUTOMOUNT_UNIT" "$CAMERA_MOUNT_UNIT" "$CAMERA_MOUNT"; then
+        unmount_failed=1
+        exit_status=1
+    fi
+    if ((vault_mounted)) && ! unmount_drive \
+        "$VAULT_AUTOMOUNT_UNIT" "$VAULT_MOUNT_UNIT" "$VAULT_MOUNT"; then
+        unmount_failed=1
+        exit_status=1
+    fi
+
+    if ((unmount_failed)); then
+        notify_user critical "Insta360 drive still mounted" \
+            "A drive is busy. Do not unplug it until it is unmounted normally."
+    elif ((interrupted)); then
+        notify_user normal "Insta360 import interrupted safely" \
+            "Completed writes were synced; both drives were unmounted."
+    elif ((dry_run)); then
+        :
+    elif [[ "$final_state" == completed ]]; then
+        notify_user normal "Insta360 import complete" "$final_message"
+    else
+        notify_user critical "Insta360 import failed" "$final_message"
+    fi
+
+    printf 'MamboDot Insta360: %s\n' "$final_message"
+    exit "$exit_status"
+}
+
+check_commands() {
+    local command
+
+    for command in date find findmnt flock mkdir mv notify-send readlink rm rmdir \
+        rsync runuser sort stat sync systemctl; do
+        [[ -x "/usr/bin/$command" ]] || die "Missing required command: /usr/bin/$command"
+    done
+
+    [[ -e "/dev/disk/by-uuid/$CAMERA_UUID" ]] || \
+        die "The Insta360 card ($CAMERA_UUID) is not connected."
+    [[ -e "/dev/disk/by-uuid/$VAULT_UUID" ]] || \
+        die "Vault ($VAULT_UUID) is not connected."
+}
+
+prepare_destination() {
+    local active_destination="$DESTINATION_DIR"
+
+    [[ ! -L "$LEGACY_DESTINATION_DIR" && ! -L "$DESTINATION_DIR" ]] || \
+        die "Refusing a symlinked Insta360 destination."
+    if [[ -e "$LEGACY_DESTINATION_DIR" && -e "$DESTINATION_DIR" ]]; then
+        die "Both Recordings and Insta360 exist on Vault; merge them manually before importing."
+    fi
+
+    if [[ -d "$LEGACY_DESTINATION_DIR" ]]; then
+        if ((dry_run)); then
+            printf 'RENAME DIRECTORY %s -> %s\n' \
+                "$LEGACY_DESTINATION_DIR" "$DESTINATION_DIR"
+            active_destination="$LEGACY_DESTINATION_DIR"
+        else
+            /usr/bin/mv -- "$LEGACY_DESTINATION_DIR" "$DESTINATION_DIR"
+        fi
+    elif [[ ! -e "$DESTINATION_DIR" ]]; then
+        if ((dry_run)); then
+            printf 'CREATE DIRECTORY %s\n' "$DESTINATION_DIR"
+        else
+            /usr/bin/mkdir -- "$DESTINATION_DIR"
+        fi
+    elif [[ ! -d "$DESTINATION_DIR" ]]; then
+        die "The Insta360 destination exists but is not a directory."
+    fi
+
+    while IFS= read -r -d '' existing; do
+        local filename normalized target
+        filename="${existing##*/}"
+        normalized="$(destination_name "$filename")" || \
+            die "Cannot normalize existing camera filename: $filename"
+        target="$DESTINATION_DIR/$normalized"
+        [[ "$existing" != "$target" ]] || continue
+        [[ ! -e "$target" ]] || die "Rename collision on Vault: $target"
+        if ((dry_run)); then
+            printf 'RENAME FILE %s -> %s\n' "$existing" "$target"
+        else
+            /usr/bin/mv -- "$existing" "$target"
+        fi
+    done < <(/usr/bin/find "$active_destination" -maxdepth 1 -type f \
+        \( -iname 'VID_*.mp4' -o -iname 'IMG_*.jpg' -o -iname 'IMG_*.jpeg' \
+        -o -iname 'IMG_*.dng' -o -iname 'LRV_*.lrv' \
+        -o -iname 'temp_video_*.mp4' \) -print0 | /usr/bin/sort -z)
+}
+
+inventory_media() {
+    local source filename lower normalized destination directory stem proxy
+
+    [[ -d "$CAMERA_MEDIA_ROOT" && ! -L "$CAMERA_MEDIA_ROOT" ]] || \
+        die "The expected camera media directory is missing: $CAMERA_MEDIA_ROOT"
+
+    while IFS= read -r -d '' source; do
+        filename="${source##*/}"
+        lower="${filename,,}"
+        case "$lower" in
+            vid_*.mp4|img_*.jpg|img_*.jpeg|img_*.dng)
+                ;;
+            lrv_*.lrv)
+                source_has_original "$source" && continue
+                ;;
+            *)
+                continue
+                ;;
+        esac
+
+        normalized="$(destination_name "$filename")" || \
+            die "Cannot normalize camera filename: $filename"
+        destination="$DESTINATION_DIR/$normalized"
+        source_files+=("$source")
+        destination_files+=("$destination")
+        queue_cleanup "$source"
+
+        if [[ "$lower" == vid_*.mp4 ]]; then
+            directory="${source%/*}"
+            stem="${filename#VID_}"
+            stem="${stem%.*}"
+            while IFS= read -r -d '' proxy; do
+                queue_cleanup "$proxy"
+            done < <(/usr/bin/find "$directory" -maxdepth 1 -type f \
+                -iname "LRV_${stem}.lrv" -print0)
+        fi
+    done < <(/usr/bin/find "$CAMERA_MEDIA_ROOT" -type f \
+        \( -iname 'VID_*.mp4' -o -iname 'IMG_*.jpg' -o -iname 'IMG_*.jpeg' \
+        -o -iname 'IMG_*.dng' -o -iname 'LRV_*.lrv' \) -print0 | /usr/bin/sort -z)
+}
+
+preview_import() {
+    local index
+
+    for index in "${!source_files[@]}"; do
+        printf 'IMPORT %s -> %s\n' \
+            "${source_files[$index]}" "${destination_files[$index]}"
+    done
+    for index in "${!cleanup_files[@]}"; do
+        printf 'REMOVE AFTER VERIFY %s\n' "${cleanup_files[$index]}"
+    done
+}
+
+copy_media() {
+    local index source destination source_size destination_size
+
+    notify_user normal "Insta360 import started" \
+        "Copying ${#source_files[@]} original media files to Vault."
+
+    for index in "${!source_files[@]}"; do
+        source="${source_files[$index]}"
+        destination="${destination_files[$index]}"
+        source_size="$(/usr/bin/stat -c %s -- "$source")"
+        ((source_size > 0)) || die "Refusing to import an empty camera file: $source"
+
+        if [[ -e "$destination" ]]; then
+            [[ -f "$destination" && ! -L "$destination" ]] || \
+                die "Destination is not a regular file: $destination"
+            destination_size="$(/usr/bin/stat -c %s -- "$destination")"
+            [[ "$source_size" == "$destination_size" ]] || \
+                die "Existing Vault file has the wrong size: $destination"
+            printf 'ALREADY COPIED %s\n' "$destination"
+            continue
+        fi
+
+        printf 'COPY %s -> %s\n' "$source" "$destination"
+        /usr/bin/rsync --times --partial-dir=.insta360-partial -- \
+            "$source" "$destination"
+    done
+
+    /usr/bin/sync -f "$DESTINATION_DIR"
+
+    for index in "${!source_files[@]}"; do
+        source="${source_files[$index]}"
+        destination="${destination_files[$index]}"
+        [[ -f "$destination" && ! -L "$destination" ]] || \
+            die "Transferred file is missing from Vault: $destination"
+        source_size="$(/usr/bin/stat -c %s -- "$source")"
+        destination_size="$(/usr/bin/stat -c %s -- "$destination")"
+        [[ "$source_size" == "$destination_size" ]] || \
+            die "Transferred file size does not match: $destination"
+    done
+
+    /usr/bin/rmdir -- "$DESTINATION_DIR/.insta360-partial" 2>/dev/null || true
+}
+
+clear_camera_media() {
+    local source resolved
+
+    for source in "${cleanup_files[@]}"; do
+        [[ -f "$source" && ! -L "$source" ]] || \
+            die "Camera cleanup target is not a regular file: $source"
+        resolved="$(/usr/bin/readlink -f -- "$source")" || \
+            die "Cannot resolve camera cleanup target: $source"
+        [[ "$resolved" == "$CAMERA_MEDIA_ROOT/"* ]] || \
+            die "Refusing camera cleanup outside $CAMERA_MEDIA_ROOT: $resolved"
+    done
+
+    for source in "${cleanup_files[@]}"; do
+        printf 'REMOVE %s\n' "$source"
+        /usr/bin/rm -- "$source"
+    done
+    /usr/bin/sync -f "$CAMERA_MOUNT"
+}
+
+run_import() {
+    [[ $EUID -eq 0 ]] || {
+        printf 'Run with: pkexec /usr/local/bin/mambodot-insta360-import%s\n' \
+            "$([[ $dry_run -eq 1 ]] && printf ' --dry-run')" >&2
+        return 1
+    }
+
+    exec 9>/run/lock/mambodot-insta360-import.lock
+    /usr/bin/flock -n 9 || die "Another Insta360 import is already running."
+
+    trap cleanup EXIT
+    trap 'interrupted=1; final_message="The import was interrupted before camera cleanup completed."; exit 130' \
+        INT TERM HUP
+
+    check_commands
+
+    /usr/bin/systemctl start "$CAMERA_MOUNT_UNIT" || \
+        die "The Insta360 card could not be mounted."
+    camera_mounted=1
+    validate_mount "$CAMERA_UUID" "$CAMERA_MOUNT" || \
+        die "The mounted camera card did not match its configured UUID."
+
+    /usr/bin/systemctl start "$VAULT_MOUNT_UNIT" || die "Vault could not be mounted."
+    vault_mounted=1
+    validate_mount "$VAULT_UUID" "$VAULT_MOUNT" || \
+        die "The mounted Vault did not match its configured UUID."
+
+    prepare_destination
+    inventory_media
+
+    if ((dry_run)); then
+        preview_import
+        final_state="completed"
+        final_message="Dry run complete: ${#source_files[@]} imports and ${#cleanup_files[@]} camera removals planned."
+        return 0
+    fi
+
+    if ((${#source_files[@]} > 0)); then
+        copy_media
+        clear_camera_media
+    fi
+
+    final_state="completed"
+    final_message="Imported ${#source_files[@]} media files and removed ${#cleanup_files[@]} verified camera files."
+}
+
+main() {
+    case "${1:-}" in
+        '')
+            ;;
+        --dry-run)
+            dry_run=1
+            ;;
+        -h|--help)
+            usage
+            return 0
+            ;;
+        *)
+            usage >&2
+            return 2
+            ;;
+    esac
+    [[ $# -le 1 ]] || {
+        usage >&2
+        return 2
+    }
+
+    run_import
+}
+
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    main "$@"
+fi

@@ -1,6 +1,6 @@
 ---
 title: Command reference
-description: Link configuration, control AGS, run safe power actions, refresh colour adapters, install editor extensions, and use the Zsh directory-bookmark helper.
+description: Link configuration, control AGS, run safe power actions, import Insta360 media, refresh colour adapters, install editor extensions, and use the Zsh directory-bookmark helper.
 order: 20
 ---
 
@@ -151,6 +151,24 @@ sudo systemctl stop mambodot-backup.service
 ```
 
 The stop path sends Pika `SIGINT`, which asks Borg to save an incomplete resumable backup, waits for it to settle, syncs, and unmounts. The unit conflicts with system sleep and shutdown targets, so suspend, hibernate, restart, and shutdown use the same cleanup path. A fully cleaned interruption is an expected service result; a failed private or primary unmount remains a real service failure. If Pika cannot stop or the filesystem remains busy, the drive is deliberately left mounted and a critical notification says not to unplug it.
+
+## Insta360 imports
+
+Connect Vault and the Insta360 microSD card, then preview the complete import and removal plan:
+
+```bash
+pkexec /usr/local/bin/mambodot-insta360-import --dry-run
+```
+
+Run the import only after reviewing that output:
+
+```bash
+pkexec /usr/local/bin/mambodot-insta360-import
+```
+
+The script mounts the card UUID `3361-6364` at `/mnt/Insta360Card` and Vault UUID `1EB3-3D40` at `/mnt/Vault`, rejecting any mismatched device before writing. Its destination is `/mnt/Vault/Insta360`; the first run renames the legacy `/mnt/Vault/Recordings` directory when that is the only destination present. Camera names become `YYYY-MM-DD_HH-MM-SS_insta360_<type>_<camera-suffix>.<extension>`, such as `2026-12-18_14-30-23_insta360_vid_011.mp4`. Older `temp_video_<epoch>.MP4` exports use their filename epoch and the `export` type. Existing camera and export names in the destination are normalized on every run, making interruption and repetition safe.
+
+Original MP4 videos, JPG/DNG photos, and an LRV only when its matching MP4 is absent are imported. Paired LRV preview proxies are skipped. Before any camera file is removed, the script finishes every copy, syncs Vault, and checks that each source and destination byte count matches. It then removes only the verified original media and paired proxies below the card's `DCIM` tree, syncs the card, stops both automounts, and performs normal non-force unmounts. Start, completion, failure, interruption, and busy-drive states use desktop notifications; a busy drive remains mounted with a do-not-unplug warning.
 
 ## Power actions
 

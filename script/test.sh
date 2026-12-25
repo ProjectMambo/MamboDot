@@ -693,13 +693,57 @@ awk '
     $2 == "/mnt/Vault" && $3 == "exfat" &&
     $4 ~ /(^|,)x-systemd.device-timeout=5s(,|$)/ &&
     $4 ~ /(^|,)uid=1000(,|$)/ && $4 ~ /(^|,)gid=1000(,|$)/ { vault = 1 }
-    END { exit !(backup && vault) }
+    $1 == "UUID=3361-6364" &&
+    $2 == "/mnt/Insta360Card" && $3 == "exfat" &&
+    $4 ~ /(^|,)x-systemd.device-timeout=5s(,|$)/ &&
+    $4 ~ /(^|,)uid=1000(,|$)/ && $4 ~ /(^|,)gid=1000(,|$)/ { insta360 = 1 }
+    END { exit !(backup && vault && insta360) }
 ' "$host_fstab"
 if awk '$2 == "/mnt/Vault" && $1 != "UUID=1EB3-3D40" { found = 1 } END { exit !found }' \
     "$host_fstab"; then
     echo 'the Vault mountpoint must belong only to PortableSSD' >&2
     exit 1
 fi
+
+insta360_script="$PROJECT_DIR/system/hosts/fa507xv/usr/local/bin/mambodot-insta360-import"
+shellcheck "$insta360_script"
+[[ -x "$insta360_script" ]]
+grep -Fq 'readonly CAMERA_UUID="3361-6364"' "$insta360_script"
+grep -Fq 'readonly VAULT_UUID="1EB3-3D40"' "$insta360_script"
+grep -Fq 'readonly DESTINATION_DIR="$VAULT_MOUNT/Insta360"' "$insta360_script"
+grep -Fq '/usr/bin/rsync --times --partial-dir=.insta360-partial' "$insta360_script"
+grep -Fq '/usr/bin/sync -f "$DESTINATION_DIR"' "$insta360_script"
+grep -Fq 'source_size" == "$destination_size"' "$insta360_script"
+grep -Fq '[[ "$resolved" == "$CAMERA_MEDIA_ROOT/"* ]]' "$insta360_script"
+if grep -Eq 'umount[^[:cntrl:]]+(-f|-l|--force|--lazy)' "$insta360_script"; then
+    echo 'Insta360 cleanup must not force or lazy-unmount either drive' >&2
+    exit 1
+fi
+if "$insta360_script" invalid >/dev/null 2>&1; then
+    echo 'Insta360 import should reject unknown arguments' >&2
+    exit 1
+fi
+bash -c '
+    set -euo pipefail
+    source "$1"
+    [[ "$(destination_name "VID_20261218_143023_011.mp4")" == \
+        "2026-12-18_14-30-23_insta360_vid_011.mp4" ]]
+    [[ "$(destination_name "VID_20261211_201229_006_02_16.MP4")" == \
+        "2026-12-11_20-12-29_insta360_vid_006_02_16.mp4" ]]
+    [[ "$(destination_name "IMG_20261214_203022_005.dng")" == \
+        "2026-12-14_20-30-22_insta360_img_005.dng" ]]
+    [[ "$(destination_name "temp_video_1797145715067.MP4")" == \
+        "2026-12-13_15-08-35_insta360_export_1797145715067.mp4" ]]
+    ! destination_name "unexpected.mp4" >/dev/null
+
+    fixture="$(mktemp -d /tmp/mambodot-insta360-test.XXXXXX)"
+    trap '\''rm -rf -- "$fixture"'\'' EXIT
+    touch "$fixture/VID_20261218_143023_011.mp4"
+    touch "$fixture/LRV_20261218_143023_011.lrv"
+    touch "$fixture/LRV_20261218_143123_012.lrv"
+    source_has_original "$fixture/LRV_20261218_143023_011.lrv"
+    ! source_has_original "$fixture/LRV_20261218_143123_012.lrv"
+' _ "$insta360_script"
 
 backup_script="$PROJECT_DIR/system/hosts/fa507xv/usr/local/bin/mambodot-backup"
 backup_service="$PROJECT_DIR/system/hosts/fa507xv/etc/systemd/system/mambodot-backup.service"

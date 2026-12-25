@@ -129,6 +129,7 @@ arch	qalculate-qt
 arch	qbittorrent
 arch	r
 arch	rog-control-center
+arch	rsync
 arch	rustup
 arch	samba
 arch	satty
